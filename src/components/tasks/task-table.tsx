@@ -97,25 +97,26 @@ export function TaskTable() {
           </select>
           <input
             className="search"
+            aria-label="Filtrar tareas"
             placeholder="Filtrar tareas…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
       </div>
-      <div className="table-wrap pending-home-wrap">
+      <div className="table-wrap pending-home-wrap" role="region" aria-label="Tabla de tareas pendientes" tabIndex={rows.length ? 0 : undefined}>
         {rows.length ? (
           <table className="pending-home-table">
             <thead>
               <tr>
-                <th>Prioridad</th>
-                <th>Proyecto</th>
-                <th>Área</th>
-                <th>Iniciativa</th>
-                <th>Versión</th>
-                <th>Tarea</th>
-                <th>Responsable</th>
-                <th>Estado</th>
+                <th scope="col">Prioridad</th>
+                <th scope="col">Proyecto</th>
+                <th scope="col">Área</th>
+                <th scope="col">Iniciativa</th>
+                <th scope="col">Versión</th>
+                <th scope="col">Tarea</th>
+                <th scope="col">Responsable</th>
+                <th scope="col">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -133,16 +134,18 @@ export function TaskTable() {
                 return (
                   <tr key={task.id} onClick={() => setSelected(task)}>
                     <td><StatusPill value={task.priority} /></td>
-                    <td className="wrap-cell">{project?.name}</td>
+                    <td>{project?.name}</td>
                     <td>{initiative?.area}</td>
-                    <td className="wrap-cell">{initiative?.name}</td>
+                    <td>{initiative?.name}</td>
                     <td>{version?.code}</td>
-                    <td className="task-name wrap-cell">{task.title}</td>
-                    <td className="owner-cell wrap-cell">
-                      <span className="mini-avatar">
-                        {assignees === "Sin asignar" ? "—" : assignees.slice(0, 2).toUpperCase()}
-                      </span>
-                      <span>{assignees}</span>
+                    <td className="task-name">{task.title}</td>
+                    <td>
+                      <div className="pending-owner">
+                        <span className="mini-avatar" aria-hidden="true">
+                          {assignees === "Sin asignar" ? "—" : assignees.slice(0, 2).toUpperCase()}
+                        </span>
+                        <span>{assignees}</span>
+                      </div>
                     </td>
                     <td><StatusPill value={effectiveTaskStatus(task, today)} /></td>
                   </tr>

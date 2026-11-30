@@ -45,3 +45,8 @@ Comprobaciones de la etapa: `npm run typecheck`, `npm run lint`, `npm run build`
 - En el modo edición de un proyecto, «Eliminar» abre un diálogo con el nombre de la tarea. Cancelar o cerrar con Escape no cambia el borrador ni los datos persistidos.
 - Al confirmar, se espera el resultado de la eliminación. Supabase elimina en cascada las subtareas, dependencias y bloques de agenda relacionados. Si el servidor devuelve un error, se conserva el diálogo y el borrador.
 - El borrado confirmado es inmediato e independiente de «Guardar cambios». Se quita la tarea y sus referencias del borrador y se conservan las demás ediciones pendientes. «Cancelar» del modo edición descarta solo esas ediciones.
+
+## Tablas y filtros responsive
+
+- En Inicio → Pendientes, los nombres se ajustan dentro de su columna y el avatar del responsable se mantiene separado del texto. Los filtros se redistribuyen en filas según el espacio disponible.
+- Cuando las columnas necesitan más espacio, se puede desplazar la tabla de Pendientes horizontalmente dentro de su contenedor, también con teclado. En Proyecto, los filtros se reorganizan y los títulos y responsables largos pueden ocupar varias líneas.

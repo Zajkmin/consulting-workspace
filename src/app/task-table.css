@@ -1,10 +1,21 @@
-.pending-filters {
+.pending-toolbar {
   flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
-.pending-filters select {
-  width: min(190px, 100%);
+.pending-filters {
+  display: grid;
+  flex: 1 1 42rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  min-width: 0;
+  max-width: 42rem;
+  margin-inline-start: auto;
+}
+
+.pending-filters select,
+.pending-filters .search {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
 
 .pending-home-wrap {
@@ -12,32 +23,40 @@
 }
 
 .pending-home-table {
-  min-width: 980px;
+  min-width: 1056px;
   table-layout: fixed;
 }
 
-.pending-home-table th:nth-child(1) { width: 74px; }
-.pending-home-table th:nth-child(2) { width: 145px; }
-.pending-home-table th:nth-child(3) { width: 90px; }
-.pending-home-table th:nth-child(4) { width: 190px; }
-.pending-home-table th:nth-child(5) { width: 65px; }
-.pending-home-table th:nth-child(6) { width: 260px; }
-.pending-home-table th:nth-child(7) { width: 155px; }
-.pending-home-table th:nth-child(8) { width: 105px; }
+.pending-home-table th:nth-child(1) { width: 7.5%; }
+.pending-home-table th:nth-child(2) { width: 14%; }
+.pending-home-table th:nth-child(3) { width: 11%; }
+.pending-home-table th:nth-child(4) { width: 17%; }
+.pending-home-table th:nth-child(5) { width: 6%; }
+.pending-home-table th:nth-child(6) { width: 20%; }
+.pending-home-table th:nth-child(7) { width: 14%; }
+.pending-home-table th:nth-child(8) { width: 10.5%; }
 
 .pending-home-table td {
   vertical-align: middle;
-}
-
-.pending-home-table .wrap-cell {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.45;
 }
 
-.pending-home-table .owner-cell > span:last-child {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.pending-home-table td:first-child,
+.pending-home-table td:last-child {
+  white-space: nowrap;
+}
+
+.pending-owner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+}
+
+.pending-owner .mini-avatar {
+  margin: 0;
 }
 
 @media (max-width: 760px) {
@@ -45,9 +64,9 @@
     align-items: stretch;
   }
 
-  .pending-filters,
-  .pending-filters select,
-  .pending-filters .search {
+  .pending-filters {
+    flex: none;
     width: 100%;
+    max-width: none;
   }
 }
