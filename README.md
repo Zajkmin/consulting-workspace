@@ -50,3 +50,7 @@ Comprobaciones de la etapa: `npm run typecheck`, `npm run lint`, `npm run build`
 
 - En Inicio → Pendientes, los nombres se ajustan dentro de su columna y el avatar del responsable se mantiene separado del texto. Los filtros se redistribuyen en filas según el espacio disponible.
 - Cuando las columnas necesitan más espacio, se puede desplazar la tabla de Pendientes horizontalmente dentro de su contenedor, también con teclado. En Proyecto, los filtros se reorganizan y los títulos y responsables largos pueden ocupar varias líneas.
+
+## Orden manual de tareas (propuesta en revisión)
+
+La [propuesta técnica](docs/propuesta-orden-tareas.md) incluye la persistencia, la migración versionada y la integración prevista. La aplicación del esquema a Supabase Dev y la implementación de la interacción quedan pendientes de aprobación.
