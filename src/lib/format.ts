@@ -3,7 +3,11 @@ import { asuncionDate, calendarLabel, isPastDeadline } from "./dates.ts";
 
 export const formatDate = (date: string) => calendarLabel(date, { day: "2-digit", month: "short" }) ?? "Sin definir";
 
-export const taskProgress = (task: Task) => task.status === "Completada" ? 100 : Math.max(0, Math.min(100, task.progress));
+export const taskProgress = ({ status }: Pick<Task, "status">) => status === "Completada" ? 100 : 0;
+
+export function withTaskProgress<T extends Pick<Task, "status" | "progress">>(task: T): T {
+  return { ...task, progress: taskProgress(task) };
+}
 
 function average(values: number[]): number {
   return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;

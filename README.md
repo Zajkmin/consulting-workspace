@@ -33,7 +33,7 @@ El administrador puede crear, editar, archivar o eliminar proyectos y áreas. De
 
 - Los responsables se muestran a partir del identificador del perfil y, para datos históricos, del identificador, correo o nombre guardado. La presentación de las subtareas incluye sus responsables distintos, sin cambiar asignaciones ni permisos.
 - Inicio, Proyecto, Resumen y Gantt usan los mismos estados calculados de versión. Una versión validada o completada cuenta como completada. La revisión explícita, o derivada de tareas al 100 %, conserva prioridad sobre el atraso por fecha. Las categorías completada, en curso, en revisión, pendiente y atrasada son disjuntas. El indicador combinado del Gantt incluye en curso y en revisión.
-- El avance promedia tareas por versión, versiones por iniciativa e iniciativas por proyecto. Las colecciones vacías tienen avance 0 % y no se rellenan con estimaciones según el estado. El Resumen abarca el proyecto completo y no presupone una semana.
+- El avance de una tarea es 100 % si está completada y 0 % en los demás estados. Cada versión calcula el porcentaje de tareas completadas. Los promedios por iniciativa y proyecto se conservan. Las colecciones vacías tienen avance 0 %. El Resumen abarca el proyecto completo y no presupone una semana.
 - Un vencimiento válido anterior al día civil de Asunción marca una tarea abierta como atrasada en la presentación, excepto si está en revisión. Vencer hoy no significa estar atrasada. La fecha de Inicio y la semana de Agenda usan la misma zona horaria.
 - Los formularios revisados conservan la entrada ante un error, esperan la respuesta antes de cerrar y muestran el aviso existente. Los cambios de Agenda se realizan en secuencia y conservan los guardados ya confirmados si falla una operación posterior.
 - La preferencia de tema conserva la clave `consulting-theme`. El documento la aplica desde el inicio y sigue los cambios del sistema cuando está elegido Sistema. La paleta y el archivado de proyectos se mantienen.
@@ -50,6 +50,10 @@ Comprobaciones de la etapa: `npm run typecheck`, `npm run lint`, `npm run build`
 
 - En Inicio → Pendientes, los nombres se ajustan dentro de su columna y el avatar del responsable se mantiene separado del texto. Los filtros se redistribuyen en filas según el espacio disponible.
 - Cuando las columnas necesitan más espacio, se puede desplazar la tabla de Pendientes horizontalmente dentro de su contenedor, también con teclado. En Proyecto, los filtros se reorganizan y los títulos y responsables largos pueden ocupar varias líneas.
+
+## Normalización pendiente del avance histórico
+
+El código deriva el avance de cada tarea de su estado y normaliza el porcentaje en los guardados habituales. En el relevamiento de Supabase Dev hubo dos discrepancias en ocho tareas, una «En curso» y otra «En revisión», ambas en proyectos activos. Queda pendiente aprobar una normalización de datos limitada a tareas de proyectos activos cuyo porcentaje no coincida con su estado. Antes de aplicarla, volver a contar los casos y guardar sus valores anteriores. La operación usaría una única transacción, actualizaría solo `progress` (más `updated_at` por el trigger existente), y conservaría los estados, las subtareas y las asignaciones. Los proyectos archivados conservan su protección de escritura. Repetir el conteo al finalizar y coordinar el cambio con los usuarios que tengan borradores abiertos.
 
 ## Orden manual de tareas (propuesta en revisión)
 

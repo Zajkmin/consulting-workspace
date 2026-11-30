@@ -85,3 +85,18 @@ test("el administrador conserva el catálogo y el gestor conserva administradore
   assert.equal(eligible?.email, "");
   assert.equal(eligible?.entraObjectId, undefined);
 });
+
+test("la lectura de registros históricos normaliza el avance sin modificar las subtareas", () => {
+  const source = {
+    ...workspace,
+    tasks: [{ ...workspace.tasks[0], status: "En curso" as const, progress: 20 }],
+    subtasks: [
+      { id: "s1", taskId: "tarea", title: "Lista", completed: true, assignedUserId: "equipo" },
+      { id: "s2", taskId: "tarea", title: "Pendiente", completed: false, assignedUserId: "equipo" },
+    ],
+  };
+  const loaded = assembleWorkspace(source, "admin").data?.tasks[0];
+  assert.equal(loaded?.progress, 0);
+  assert.deepEqual(loaded?.subtasks.map(subtask => subtask.completed), [true, false]);
+  assert.equal(source.tasks[0].progress, 20);
+});

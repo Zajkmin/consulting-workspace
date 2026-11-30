@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useConfirmedSave } from "@/hooks/use-confirmed-save";
+import { taskProgress } from "@/lib/format";
 import { useApp } from "@/hooks/use-app";
 import { taskAssigneeLabel } from "@/lib/task-assignees";
 import type { Task } from "@/types";
@@ -26,7 +27,6 @@ export function QuickTaskAction({ task, onClose }: { task: Task | null; onClose:
     void save(() => saveTask({
       ...task,
       status: "Completada",
-      progress: 100,
       subtasks: task.subtasks.map((subtask) => ({ ...subtask, completed: true })),
     }));
   };
@@ -41,7 +41,7 @@ export function QuickTaskAction({ task, onClose }: { task: Task | null; onClose:
         <p className="quick-task-context">{initiative?.name ?? "Sin iniciativa"}{version ? ` · ${version.code}` : ""}</p>
         <div className="quick-task-meta">
           <span>{taskAssigneeLabel(task, data.users)}</span>
-          <span>{task.progress}% de avance</span>
+          <span>{taskProgress(task)}% de avance</span>
           <span>{task.subtasks.length} subtareas</span>
         </div>
         <div className="quick-task-actions">

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DeliverableVersion, Initiative, Task } from "../types/index.ts";
 import { asuncionDate, calendarLabel, isPastDeadline } from "./dates.ts";
-import { countStatuses, effectiveTaskStatus, effectiveVersionStatus, projectProgress, versionProgress } from "./format.ts";
+import { countStatuses, effectiveTaskStatus, effectiveVersionStatus, projectProgress, taskProgress, versionProgress, withTaskProgress } from "./format.ts";
 
 const today = "2026-11-25";
 const version: DeliverableVersion = {
@@ -40,7 +40,7 @@ test("las versiones se distribuyen en categorías disjuntas y conservan la valid
   const statuses = [
     effectiveVersionStatus(version, [], today),
     effectiveVersionStatus({ ...version, status: "En curso", deadline: "" }, [], today),
-    effectiveVersionStatus({ ...version, deadline: "2026-11-24" }, [{ ...task, progress: 100 }], today),
+    effectiveVersionStatus({ ...version, deadline: "2026-11-24" }, [{ ...task, status: "Completada", progress: 0 }], today),
     effectiveVersionStatus({ ...version, validated: true, deadline: "2026-11-24" }, [], today),
     effectiveVersionStatus({ ...version, deadline: "2026-11-24" }, [task], today),
   ];
@@ -57,8 +57,37 @@ test("el avance usa tareas, versiones e iniciativas reales sin porcentajes de re
     status: "En curso", startDate: "", deadline: "", impact: "Medio", versionIds: ["v"],
   };
   const completed = { ...task, id: "t2", status: "Completada" as const, progress: 0 };
-  const data = { tasks: [task, completed], versions: [version] };
-  assert.equal(versionProgress(version.id, data), 70);
+  const data = { tasks: [task, completed, { ...completed, id: "t3" }, { ...task, id: "t4" }, { ...task, id: "t5" }], versions: [version] };
+  assert.equal(versionProgress(version.id, data), 40);
   assert.equal(versionProgress("sin tareas", data), 0);
-  assert.equal(projectProgress([first, { ...first, id: "sin versiones", versionIds: [] }], data), 35);
+  assert.equal(projectProgress([first, { ...first, id: "sin versiones", versionIds: [] }], data), 20);
+});
+
+test("el avance individual depende exclusivamente del estado, incluso con subtareas parciales", () => {
+  const historical = {
+    ...task,
+    subtasks: [
+      { id: "s1", title: "Lista", completed: true, assignedTo: "Ana" },
+      { id: "s2", title: "Pendiente", completed: false, assignedTo: "Ana" },
+    ],
+  };
+  for (const status of ["Pendiente", "En curso", "En revisión", "Retrasada"] as const) {
+    const open = { ...historical, status, progress: 100 };
+    assert.equal(taskProgress(open), 0);
+  }
+  const completed = { ...historical, status: "Completada" as const, progress: 20 };
+  assert.equal(taskProgress(completed), 100);
+});
+
+test("completar y reabrir normaliza el valor que se guarda y se recarga", () => {
+  const completed = withTaskProgress({ ...task, status: "Completada" as const });
+  assert.equal(completed.progress, 100);
+  assert.equal(taskProgress(JSON.parse(JSON.stringify(completed))), 100);
+  const reopened = withTaskProgress({ ...completed, status: "En curso" as const });
+  assert.equal(reopened.progress, 0);
+  assert.equal(taskProgress(JSON.parse(JSON.stringify(reopened))), 0);
+});
+
+test("una tarea abierta con avance histórico de 100 no habilita la revisión automática", () => {
+  assert.equal(effectiveVersionStatus(version, [{ ...task, progress: 100 }], today), "Pendiente");
 });

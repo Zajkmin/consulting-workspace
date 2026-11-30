@@ -675,9 +675,6 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                               status: event.target.checked
                                                 ? "Completada"
                                                 : "Pendiente",
-                                              progress: event.target.checked
-                                                ? 100
-                                                : 0,
                                             })
                                           }
                                         />
