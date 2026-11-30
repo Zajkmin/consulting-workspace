@@ -1,8 +1,21 @@
 "use server";
 import{randomUUID}from"node:crypto";import type{AppData,DeliverableVersion,Initiative,InitiativeBundle,Project,ProjectArchiveReason,ScheduleBlock,Task,User,WorkPreferences}from"@/types";import{requireProjectAccess,requireProjectManager,requireServerPermission,requireServerPrincipal}from"@/services/auth/authorization";import{SharePointCrudRepositories}from"@/services/sharepoint/crud-repository";import{SharePointRelationshipCrud}from"@/services/sharepoint/relationship-crud";import{readSharePointWorkspace}from"@/services/sharepoint/workspace-reader";import{SupabaseWorkspaceService}from"@/services/supabase/workspace-service";
+import type { TaskOrderResult } from "@/lib/version-task-order";
 import { SupabaseMigrationError } from "@/services/supabase/admin-rest-client";
 const repos=()=>new SharePointCrudRepositories(),supabase=()=>new SupabaseWorkspaceService(),isSupabaseProvider=()=>process.env.DATA_PROVIDER?.trim().toLowerCase()==="supabase",cleanId=(id:string)=>id.trim()||randomUUID(),message=()=>"No se pudo guardar el cambio en SharePoint.";
 export async function loadWorkspace():Promise<AppData>{const principal=await requireServerPrincipal();if(isSupabaseProvider())return supabase().loadWorkspace(principal.appId);const result=await readSharePointWorkspace(undefined,principal.appId);if(!result.data)throw new Error("No se pudo cargar el espacio de trabajo.");return result.data}
+export async function changeVersionTaskOrder(
+  versionId: string,
+  change?: { taskIds: string[]; revision: number },
+): Promise<TaskOrderResult> {
+  if (!isSupabaseProvider() || typeof versionId !== "string" || !versionId.trim() ||
+      (change !== undefined && (!change || !Number.isSafeInteger(change.revision) || change.revision < 0 ||
+        !Array.isArray(change.taskIds) || !change.taskIds.every(id => typeof id === "string" && id.trim())))) {
+    return { ok: false, message: "No se pudo procesar el orden de la versión." };
+  }
+  return supabase().versionTaskOrder(versionId, change);
+}
+
 async function refreshed(){return loadWorkspace()}
 async function userByName(r:SharePointCrudRepositories,name:string){const user=(await r.users.list()).find(item=>item.name===name||item.email.toLowerCase()===name.toLowerCase());if(!user)throw new Error("El responsable seleccionado no existe.");return user}
 async function userIdByName(r:SharePointCrudRepositories,name:string){return(await userByName(r,name)).id}

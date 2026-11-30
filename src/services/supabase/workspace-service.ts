@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { taskProgress } from "@/lib/format";
+import { taskProgress } from "../../lib/format.ts";
 import type { AppData, DeliverableVersion, Initiative, InitiativeBundle, Project, ProjectArchiveReason, ScheduleBlock, Task, User, WorkPreferences } from "../../types/index.ts";
 import { requireProjectAccess, requireProjectManager, requireServerPermission, requireServerPrincipal } from "../auth/authorization.ts";
+import type { TaskOrderResult } from "../../lib/version-task-order.ts";
+import { SupabaseConcurrencyError } from "./admin-rest-client.ts";
 import { SupabaseWorkspaceStore, type SupabaseRow } from "./workspace-store.ts";
 
 const cleanId=(id:string)=>id.trim()||randomUUID();
@@ -39,6 +41,37 @@ export class SupabaseWorkspaceService {
   private async projectForVersion(item:DeliverableVersion){const initiative=await this.store.byId("initiatives",item.initiativeId);if(!initiative)throw new Error("La iniciativa no existe.");return value(initiative,"project_id")}
   async saveVersion(item:DeliverableVersion,isNew:boolean){await requireProjectManager(await this.projectForVersion(item));const row={id:isNew?cleanId(item.id):item.id,initiative_id:item.initiativeId,code:item.code,name:item.name,status:item.status,owner_profile_id:await this.userId(item.owner),start_date:item.startDate,deadline:item.deadline,validated:Boolean(item.validated)};if(isNew)await this.store.insert("versions",row);else await this.store.update("versions",item.id,row,item.revision);return this.refreshed()}
   async deleteVersion(id:string){const version=await this.store.byId("versions",id);if(!version)throw new Error("La versión no existe.");const initiative=await this.store.byId("initiatives",value(version,"initiative_id"));if(!initiative)throw new Error("La iniciativa no existe.");await requireProjectManager(value(initiative,"project_id"));await this.store.delete("versions",id,value(version,"updated_at"));return this.refreshed()}
+
+  async versionTaskOrder(versionId: string, change?: { taskIds: string[]; revision: number }): Promise<TaskOrderResult> {
+    await requireServerPrincipal();
+    const version = await this.store.byId("versions", versionId);
+    const initiative = version && await this.store.byId("initiatives", value(version, "initiative_id"));
+    const unavailable = { ok: false as const, message: "La versión no está disponible." };
+    if (!initiative) return unavailable;
+    const projectId = value(initiative, "project_id");
+    try {
+      await requireProjectManager(projectId);
+    } catch (error) {
+      if (error instanceof Error && error.message === "FORBIDDEN") return unavailable;
+      throw error;
+    }
+    try {
+      const order = change
+        ? await this.store.reorderVersionTasks(projectId, versionId, change.revision, change.taskIds)
+        : await this.store.readVersionTaskOrder(versionId);
+      if (order) return { ok: true, order };
+      return { ok: false, message: "El orden de la versión no está disponible." };
+    } catch (error) {
+      const order = change ? await this.store.readVersionTaskOrder(versionId).catch(() => undefined) : undefined;
+      return {
+        ok: false,
+        order,
+        message: error instanceof SupabaseConcurrencyError
+          ? "Otra operación cambió el orden. Revisá la lista antes de volver a mover una tarea."
+          : "No se pudo confirmar el guardado del orden.",
+      };
+    }
+  }
 
   private async taskRow(item:Task,isNew:boolean){const assignedProfileId=await this.userId(item.assignedTo);return{id:isNew?cleanId(item.id):item.id,project_id:item.projectId,initiative_id:item.initiativeId,version_id:item.versionId,title:item.title,description:item.description,priority:item.priority,status:item.status,deadline:item.deadline,estimated_minutes:item.estimatedMinutes,splittable:item.splittable,progress:taskProgress(item),assigned_profile_id:assignedProfileId}}
   private async taskRelations(task:Task){const normalized=task.subtasks.map(subtask=>({...subtask,id:cleanId(subtask.id)})),wanted=new Set(normalized.map(subtask=>subtask.id));if(wanted.size!==normalized.length)throw new Error("Hay subtareas duplicadas.");return{subtasks:await Promise.all(normalized.map(async subtask=>({id:subtask.id,title:subtask.title,completed:subtask.completed,completed_at:subtask.completedAt??null,assigned_profile_id:await this.userId(subtask.assignedTo||task.assignedTo)}))),dependencies:[...new Set(task.dependencies)].map(dependsOnTaskId=>({id:randomUUID(),depends_on_task_id:dependsOnTaskId}))}}

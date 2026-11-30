@@ -1,7 +1,7 @@
-import type { AppData, Priority, Project, ProjectArchiveReason, TaskStatus, UserRole } from "../../types/index.ts";
+import type { AppData, Priority, Project, ProjectArchiveReason, TaskStatus, UserRole, VersionTaskOrder } from "../../types/index.ts";
 import { assembleWorkspace, type MappedWorkspaceLists } from "../sharepoint/assembler.ts";
 import type { AreaRecord, DependencyRecord, InitiativeRecord, ProjectMemberRecord, ScheduleRecord, SubtaskRecord, TaskRecord, VersionRecord, WorkPreferencesRecord } from "../sharepoint/mappers.ts";
-import { SupabaseAdminRestClient } from "./admin-rest-client.ts";
+import { SupabaseAdminRestClient, SupabaseMigrationError } from "./admin-rest-client.ts";
 
 export type SupabaseTable = "clients"|"profiles"|"projects"|"areas"|"project_members"|"initiatives"|"initiative_owners"|"versions"|"tasks"|"subtasks"|"task_dependencies"|"schedule_blocks"|"work_preferences";
 export type SupabaseRow = Record<string,unknown>;
@@ -11,6 +11,17 @@ const optionalText=(row:SupabaseRow,key:string):string|undefined=>{const value=r
 const boolean=(row:SupabaseRow,key:string):boolean=>{if(typeof row[key]!=="boolean")throw new Error(`Supabase devolvió ${key} inválido.`);return row[key] as boolean};
 const number=(row:SupabaseRow,key:string):number=>{if(typeof row[key]!=="number"||!Number.isFinite(row[key]))throw new Error(`Supabase devolvió ${key} inválido.`);return row[key] as number};
 const stringArray=(row:SupabaseRow,key:string):number[]=>{if(!Array.isArray(row[key])||!(row[key] as unknown[]).every(value=>typeof value==="number"))throw new Error(`Supabase devolvió ${key} inválido.`);return row[key] as number[]};
+
+const taskOrderColumns = "version_id,task_ids,revision";
+
+function parseTaskOrder(row: SupabaseRow): VersionTaskOrder {
+  const { task_ids: taskIds, revision } = row;
+  if (!Array.isArray(taskIds) || !taskIds.every(id => typeof id === "string") ||
+      typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) {
+    throw new Error("Supabase devolvió un orden de tareas inválido.");
+  }
+  return { versionId: requiredText(row, "version_id"), taskIds, revision };
+}
 
 const archiveReason=(value:unknown):ProjectArchiveReason|undefined=>value==="paused"||value==="completed"?value:undefined;
 
@@ -57,9 +68,45 @@ export class SupabaseWorkspaceStore {
   }
 
   async load(currentUserId?:string):Promise<AppData>{
-    const result=assembleWorkspace((await this.snapshot()).source,currentUserId);
+    const [snapshot, taskOrders] = await Promise.all([
+      this.snapshot(), this.readTaskOrders(),
+    ]);
+    const result=assembleWorkspace(snapshot.source,currentUserId);
     if(!result.data||Object.values(result.relationErrors).some(errors=>errors.length))throw new Error("Supabase contiene relaciones inválidas para ensamblar el workspace.");
-    return result.data;
+    const data = result.data;
+    const visibleVersions = new Set(data.versions.map(version => version.id));
+    const ownTasks = new Set(data.tasks.filter(task => task.assignedProfileId === data.user.id).map(task => task.id));
+    data.versionTaskOrders = taskOrders.filter(order => visibleVersions.has(order.versionId)).map(order =>
+      data.user.role === "usuario" ? { ...order, taskIds: order.taskIds.filter(id => ownTasks.has(id)) } : order,
+    );
+    return data;
+  }
+
+  private async readTaskOrders(): Promise<VersionTaskOrder[]> {
+    try {
+      return (await this.client.select<SupabaseRow>("version_task_orders", taskOrderColumns)).map(parseTaskOrder);
+    } catch (error) {
+      if (error instanceof SupabaseMigrationError &&
+          (error.responseCode === "PGRST205" || error.responseCode === "42P01")) return [];
+      throw error;
+    }
+  }
+
+  async readVersionTaskOrder(versionId: string): Promise<VersionTaskOrder | undefined> {
+    const [row] = await this.client.selectWhere<SupabaseRow>("version_task_orders", taskOrderColumns, { version_id: 'eq.' + versionId });
+    return row && parseTaskOrder(row);
+  }
+
+  async reorderVersionTasks(projectId: string, versionId: string, revision: number, taskIds: string[]): Promise<VersionTaskOrder> {
+    const row = await this.rpc<SupabaseRow | SupabaseRow[]>("reorder_version_tasks", {
+      p_project_id: projectId,
+      p_version_id: versionId,
+      p_expected_revision: revision,
+      p_task_ids: taskIds,
+    });
+    const order = Array.isArray(row) ? row[0] : row;
+    if (!order || order.version_id !== versionId) throw new Error("No se pudo confirmar el orden guardado.");
+    return parseTaskOrder(order);
   }
 
   async list(table:SupabaseTable):Promise<SupabaseRow[]>{return this.client.select<SupabaseRow>(table,"*")}

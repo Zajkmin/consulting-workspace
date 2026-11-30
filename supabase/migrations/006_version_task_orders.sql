@@ -119,13 +119,27 @@ begin
     raise sqlstate 'PT409' using message = 'task_order_changed';
   end if;
 
-  -- La lista ya guardada contiene IDs únicos por la PK de tasks y los triggers.
-  -- Igual cardinalidad más pertenencia recíproca descartan duplicados y omisiones.
   if p_task_ids is null
-     or cardinality(p_task_ids) <> cardinality(current_order.task_ids)
      or (cardinality(p_task_ids) > 0 and
          (array_ndims(p_task_ids) <> 1 or array_lower(p_task_ids, 1) <> 1))
-     or not (p_task_ids @> current_order.task_ids and current_order.task_ids @> p_task_ids)
+  then
+    raise sqlstate 'PT422' using message = 'invalid_task_order';
+  end if;
+
+  if exists (
+    select 1
+    from unnest(p_task_ids) as requested(task_id)
+    group by requested.task_id
+    having count(*) > 1
+  ) then
+    raise sqlstate 'PT422' using message = 'duplicate_task_ids';
+  end if;
+
+  -- La fila bloqueada serializa las modificaciones de pertenencia de los triggers.
+  -- Comparar con las tareas reales también permite reparar un orden inconsistente.
+  if array(select requested.task_id from unnest(p_task_ids) as requested(task_id) order by requested.task_id)
+     is distinct from
+     array(select t.id from gestion_trabajo.tasks t where t.version_id = p_version_id order by t.id)
   then
     raise sqlstate 'PT422' using message = 'invalid_task_order';
   end if;

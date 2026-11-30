@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { initialData } from "@/data/mocks";
 import { localDataStore } from "@/services/storage";
-import type { AppData, DailyTaskOutcome, DeliverableVersion, Initiative, InitiativeBundle, Project, ProjectArchiveReason, ScheduleBlock, Task, User, WorkPreferences } from "@/types";
+import type { AppData, DailyTaskOutcome, DeliverableVersion, Initiative, InitiativeBundle, Project, ProjectArchiveReason, ScheduleBlock, Task, User, VersionTaskOrder, WorkPreferences } from "@/types";
 import { settleWorkspaceSave } from "@/lib/workspace-feedback";
 import { removeTaskFromDraft } from "@/lib/task-draft";
 import { withTaskProgress } from "@/lib/format";
@@ -16,6 +16,7 @@ type Ctx = {
   login:(email:string,password:string)=>boolean; logout:()=>void; clearNotice:()=>void;
   saveUser:(u:User)=>boolean|Promise<boolean>; addUser:(u:User)=>boolean|Promise<boolean>; saveTask:(t:Task)=>boolean|Promise<boolean>; addTask:(t:Task)=>void|Promise<boolean>;
   deleteUser:(id:string)=>boolean|Promise<boolean>; saveProject:(p:Project)=>void|Promise<boolean>; addProject:(p:Project)=>void|Promise<boolean>; deleteProject:(id:string)=>void|Promise<boolean>; addArea:(projectId:string,name:string)=>void|Promise<boolean>;
+  acceptVersionTaskOrder:(order:VersionTaskOrder)=>void;
   changeProjectArchive:(id:string,reason:ProjectArchiveReason|null)=>Promise<boolean>;
   addInitiative:(i:Initiative)=>void|Promise<boolean|void>; addVersion:(v:DeliverableVersion)=>void|Promise<boolean|void>; deleteInitiative:(id:string)=>void|Promise<boolean>; deleteVersion:(id:string)=>void|Promise<boolean>; deleteTask:(id:string)=>boolean|Promise<boolean>; saveHierarchy:(i:Initiative[],v:DeliverableVersion[],t:Task[])=>void|Promise<boolean>;
   addInitiativeBundle:(bundle:InitiativeBundle)=>void|Promise<boolean|void>;
@@ -42,11 +43,26 @@ export function AppProvider({children,authenticatedUser,initialWorkspace,project
   const projectData=useMemo(()=>selectProjectWorkspace(allData,currentUser,true),[allData,currentUser]);
   const data=useMemo(()=>selectProjectWorkspace(allData,currentUser,false),[allData,currentUser]);
   const mutate=(fn:(d:AppData)=>AppData)=>setAllData(d=>fn(structuredClone(d)));
+  const acceptVersionTaskOrder = (order: VersionTaskOrder) => setAllData(current => {
+    const orders = current.versionTaskOrders ?? [];
+    if (orders.some(item => item.versionId === order.versionId && item.revision >= order.revision)) return current;
+    return { ...current, versionTaskOrders: [...orders.filter(item => item.versionId !== order.versionId), order] };
+  });
+  const applyWorkspace = (next: AppData) => setAllData(current => {
+    const previousOrders = new Map(current.versionTaskOrders?.map(order => [order.versionId, order]));
+    return {
+      ...next,
+      versionTaskOrders: next.versionTaskOrders?.map(order => {
+        const previous = previousOrders.get(order.versionId);
+        return previous && previous.revision > order.revision ? previous : order;
+      }),
+    };
+  });
   const sync=(work:Promise<remoteActions.WorkspaceMutationResult>,success:string,inline:boolean|"error"=false)=>
-    settleWorkspaceSave(work,success,setAllData,(message,kind)=>setNotice(message,inline===true||(inline==="error"&&kind==="error")?"inline":kind));
+    settleWorkspaceSave(work,success,applyWorkspace,(message,kind)=>setNotice(message,inline===true||(inline==="error"&&kind==="error")?"inline":kind));
   const optimistic=(work:Promise<remoteActions.WorkspaceMutationResult>,change:(value:AppData)=>AppData,success:string)=>{
     mutate(change);
-    return settleWorkspaceSave(work,success,setAllData,setNotice,allData);
+    return settleWorkspaceSave(work,success,applyWorkspace,setNotice,allData);
   };
   const login=(email:string,password:string)=>{const u=allData.users.find(x=>x.email.toLowerCase()===email.toLowerCase()&&x.active);if(!u||password!=="consulting123")return false;setCurrentUserId(u.id);localDataStore.saveSession(u.id);return true};
   const logout=()=>{setCurrentUserId(null);localDataStore.saveSession(null)};
@@ -80,6 +96,6 @@ export function AppProvider({children,authenticatedUser,initialWorkspace,project
   const setBlockOutcome=(id:string,outcome:DailyTaskOutcome)=>{if(remote)return sync(remoteActions.runWorkspaceMutation({type:"setBlockOutcome",id,outcome}),outcome==="completed"?"Tarea completada.":"Avance actualizado.");mutate(d=>{const block=d.schedule.find(b=>b.id===id);if(!block)return d;const schedule=d.schedule.map(b=>b.id===id?{...b,outcome,completed:outcome==="completed",completedAt:outcome==="completed"?new Date().toISOString():undefined}:b);if(outcome!=="completed")return{...d,schedule,tasks:d.tasks.map(t=>t.id===block.taskId&&outcome==="advanced"&&t.status==="Pendiente"?withTaskProgress({...t,status:"En curso" as const}):t)};const tasks=d.tasks.map(t=>t.id===block.taskId?withTaskProgress({...t,status:"Completada" as const,subtasks:t.subtasks.map(s=>({...s,completed:true}))}):t),trimmedSchedule=schedule.filter(b=>b.taskId!==block.taskId||b.date<=block.date),versions=d.versions.map(v=>{const related=tasks.filter(t=>t.versionId===v.id);return related.length&&related.every(t=>t.status==="Completada")?{...v,status:"Completada" as const}:v}),initiatives=d.initiatives.map(i=>{const related=versions.filter(v=>v.initiativeId===i.id);return related.length&&related.every(v=>v.status==="Completada")?{...i,status:"Completada" as const}:i});return{...d,schedule:trimmedSchedule,tasks,versions,initiatives}});setNotice(outcome==="completed"?"Tarea completada y retirada de los próximos días.":outcome==="advanced"?"Avance registrado para este día.":"Tarea marcada como pendiente.")};
   const scheduleTask=(taskId:string)=>{const block:ScheduleBlock={id:`b-${Date.now()}`,taskId,date:"2026-09-04",startTime:"15:00",endTime:"16:00",source:"suggested",completed:false};if(remote)return sync(remoteActions.runWorkspaceMutation({type:"saveBlock",block,isNew:true}),"Bloque agregado a la agenda.");mutate(d=>({...d,schedule:[...d.schedule,block]}));setNotice("Encontramos un espacio el viernes a las 15:00.")};
   const replan=()=>setNotice("La agenda se organiza eligiendo las tareas de cada día.");
-  return <Context.Provider value={{today,data,projectData,allData,canArchiveProjects:remote&&projectArchiving,currentUser,authReady,notice:feedback.message,noticeKind:feedback.kind,login,logout,clearNotice,saveUser,addUser,deleteUser,saveProject,addProject,deleteProject,changeProjectArchive,addArea,saveTask,addTask,addInitiative,addVersion,addInitiativeBundle,deleteInitiative,deleteVersion,deleteTask,saveHierarchy,toggleSubtask,saveBlock,deleteBlock,savePreferences,setBlockOutcome,scheduleTask,replan}}>{children}</Context.Provider>
+  return <Context.Provider value={{today,data,projectData,allData,canArchiveProjects:remote&&projectArchiving,currentUser,authReady,notice:feedback.message,noticeKind:feedback.kind,login,logout,clearNotice,saveUser,addUser,deleteUser,saveProject,addProject,deleteProject,acceptVersionTaskOrder,changeProjectArchive,addArea,saveTask,addTask,addInitiative,addVersion,addInitiativeBundle,deleteInitiative,deleteVersion,deleteTask,saveHierarchy,toggleSubtask,saveBlock,deleteBlock,savePreferences,setBlockOutcome,scheduleTask,replan}}>{children}</Context.Provider>
 }
 export function useApp(){const v=useContext(Context);if(!v)throw new Error("useApp fuera de AppProvider");return v}

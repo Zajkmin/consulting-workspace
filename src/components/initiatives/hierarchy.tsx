@@ -2,6 +2,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { taskAssigneeLabel, taskAssigneeNames } from "@/lib/task-assignees";
+import { changeVersionTaskOrder } from "@/app/actions/workspace";
 import { useApp } from "@/hooks/use-app";
 import {
   effectiveInitiativeStatus,
@@ -17,6 +18,8 @@ import { Modal } from "@/components/ui/modal";
 import { TaskForm } from "@/components/tasks/task-form";
 import { TaskDeleteDialog } from "@/components/tasks/task-delete-dialog";
 import { removeTaskFromDraft } from "@/lib/task-draft";
+import { VersionTaskList } from "./version-task-list";
+import taskListStyles from "./version-task-list.module.css";
 import { InitiativeForm } from "./initiative-form";
 import { VersionForm } from "./version-form";
 import { AreaForm } from "@/components/projects/area-form";
@@ -52,6 +55,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
       saveHierarchy,
       deleteInitiative,
       deleteVersion,
+      acceptVersionTaskOrder,
     } = useApp(),
     [openI, setOpenI] = useState(new Set<string>()),
     [openV, setOpenV] = useState(new Set<string>()),
@@ -635,9 +639,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                   <span>Responsable</span>
                                   <span>{editing ? "Estado" : "Avance"}</span>
                                 </div>
-                                {visibleTasks(v.id)
-                                  .map((t) =>
-                                    editing ? (
+                                {editing ? visibleTasks(v.id).map(t => (
                                       <TaskEditRow
                                         key={t.id}
                                         item={t}
@@ -652,14 +654,22 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                           setTaskToDelete(t);
                                         }}
                                       />
-                                    ) : (
+                                    )) : (
+                                  <VersionTaskList
+                                    tasks={visibleTasks(v.id)}
+                                    fullTaskCount={sourceT.filter(task => task.versionId === v.id).length}
+                                    canReorder={Boolean(canEdit)}
+                                    order={allData.versionTaskOrders?.find(order => order.versionId === v.id)}
+                                    onSave={(taskIds, revision) => changeVersionTaskOrder(v.id, { taskIds, revision })}
+                                    onRead={() => changeVersionTaskOrder(v.id)}
+                                    onConfirm={acceptVersionTaskOrder}
+                                    renderTask={(t, handle) => (
                                       <div
                                         className={
                                           t.status === "Completada"
                                             ? "subtask-row done completed-entity"
                                             : `subtask-row task-priority-${taskPriorityClass(t.priority)}`
                                         }
-                                        key={t.id}
                                       >
                                         <input
                                           type="checkbox"
@@ -692,10 +702,14 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                           {t.description || "Sin descripción"}
                                         </span>
                                         <Owners names={[taskAssigneeLabel(t, data.users)]} />
-                                        <span>{taskProgress(t)}%</span>
+                                        <div className={taskListStyles.advance}>
+                                          <span>{taskProgress(t)}%</span>
+                                          {handle}
+                                        </div>
                                       </div>
-                                    ),
-                                  )}
+                                    )}
+                                  />
+                                )}
                                 {canEdit && (
                                   <button
                                     className="add-subtask"

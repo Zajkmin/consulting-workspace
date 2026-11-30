@@ -15,4 +15,5 @@ export interface CalendarEvent { id:string; title:string; date:string; startTime
 export type DailyTaskOutcome = "planned" | "advanced" | "completed";
 export interface ScheduleBlock { id:string; taskId:string; date:string; startTime:string; endTime:string; source:"manual"|"suggested"; completed:boolean; completedAt?:string; outcome?:DailyTaskOutcome; revision?:string }
 export interface WorkPreferences { dayStart:string; dayEnd:string; workingDays:number[]; focusBlockMinutes:number; revision?:string }
-export interface AppData { user:User; users:User[]; clients:Client[]; projects:Project[]; initiatives:Initiative[]; versions:DeliverableVersion[]; tasks:Task[]; schedule:ScheduleBlock[]; workPreferences:WorkPreferences }
+export interface VersionTaskOrder { versionId: string; taskIds: string[]; revision: number }
+export interface AppData { versionTaskOrders?: VersionTaskOrder[]; user:User; users:User[]; clients:Client[]; projects:Project[]; initiatives:Initiative[]; versions:DeliverableVersion[]; tasks:Task[]; schedule:ScheduleBlock[]; workPreferences:WorkPreferences }
