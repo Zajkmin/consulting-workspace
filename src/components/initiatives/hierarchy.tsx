@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/preserve-manual-memoization, @typescript-eslint/no-unused-expressions */
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { taskAssigneeLabel, taskAssigneeNames } from "@/lib/task-assignees";
 import { useApp } from "@/hooks/use-app";
 import {
@@ -15,6 +15,8 @@ import {
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
 import { TaskForm } from "@/components/tasks/task-form";
+import { TaskDeleteDialog } from "@/components/tasks/task-delete-dialog";
+import { removeTaskFromDraft } from "@/lib/task-draft";
 import { InitiativeForm } from "./initiative-form";
 import { VersionForm } from "./version-form";
 import { AreaForm } from "@/components/projects/area-form";
@@ -50,7 +52,6 @@ export function Hierarchy({ projectId }: { projectId: string }) {
       saveHierarchy,
       deleteInitiative,
       deleteVersion,
-      deleteTask,
     } = useApp(),
     [openI, setOpenI] = useState(new Set<string>()),
     [openV, setOpenV] = useState(new Set<string>()),
@@ -65,6 +66,9 @@ export function Hierarchy({ projectId }: { projectId: string }) {
     [versionForm, setVersionForm] = useState<string | null>(null),
     [areaForm, setAreaForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<Pick<Task, "id" | "title"> | null>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const saveChangesButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!editing) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -352,6 +356,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                   </button>
                   <button
                     className="button primary compact"
+                    ref={saveChangesButton}
                     disabled={saving}
                     onClick={async () => {
                       setSaving(true);
@@ -641,19 +646,10 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                         people={people}
                                         update={updateT}
                                         move={moveTask}
-                                        onDelete={() => {
-                                          if (
-                                            confirm(
-                                              `¿Eliminar la tarea ${t.title}?`,
-                                            )
-                                          ) {
-                                            deleteTask(t.id);
-                                            setDraftT((items) =>
-                                              items.filter(
-                                                (item) => item.id !== t.id,
-                                              ),
-                                            );
-                                          }
+                                        deleteDisabled={saving}
+                                        onDelete={(trigger) => {
+                                          deleteTrigger.current = trigger;
+                                          setTaskToDelete(t);
                                         }}
                                       />
                                     ) : (
@@ -738,6 +734,26 @@ export function Hierarchy({ projectId }: { projectId: string }) {
           </div>
         </div>
       </section>
+      {taskToDelete && editing && canEdit && (
+        <TaskDeleteDialog
+          task={taskToDelete}
+          onClose={() => {
+            setTaskToDelete(null);
+            deleteTrigger.current?.focus();
+          }}
+          onDeleted={() => {
+            const deletedId = taskToDelete.id;
+            setDraftT((items) => removeTaskFromDraft(items, deletedId));
+            setDraftV((versions) => versions.map(version =>
+              version.taskIds.includes(deletedId)
+                ? { ...version, taskIds: version.taskIds.filter(id => id !== deletedId) }
+                : version,
+            ));
+            setTaskToDelete(null);
+            saveChangesButton.current?.focus();
+          }}
+        />
+      )}
       <Modal open={!!form} onClose={() => setForm(null)} title="Nueva tarea">
         {form && (
           <TaskForm
@@ -997,6 +1013,7 @@ function TaskEditRow({
   people,
   update,
   move,
+  deleteDisabled,
   onDelete,
 }: {
   item: Task;
@@ -1005,7 +1022,8 @@ function TaskEditRow({
   people: string[];
   update: (id: string, f: keyof Task, v: Task[keyof Task]) => void;
   move: (id: string, v: string) => void;
-  onDelete: () => void;
+  deleteDisabled: boolean;
+  onDelete: (trigger: HTMLButtonElement) => void;
 }) {
   return (
     <div className={`subtask-row task-edit-row${item.status === "Completada" ? " completed-entity" : ` task-priority-${taskPriorityClass(item.priority)}`}`}>
@@ -1027,7 +1045,13 @@ function TaskEditRow({
             value={item.title}
             onChange={(e) => update(item.id, "title", e.target.value)}
           />
-          <button className="inline-delete" onClick={onDelete}>
+          <button
+            type="button"
+            className="inline-delete"
+            aria-label={`Eliminar tarea: ${item.title}`}
+            disabled={deleteDisabled}
+            onClick={(event) => onDelete(event.currentTarget)}
+          >
             ×
           </button>
         </div>

@@ -39,3 +39,9 @@ El administrador puede crear, editar, archivar o eliminar proyectos y áreas. De
 - La preferencia de tema conserva la clave `consulting-theme`. El documento la aplica desde el inicio y sigue los cambios del sistema cuando está elegido Sistema. La paleta y el archivado de proyectos se mantienen.
 
 Comprobaciones de la etapa: `npm run typecheck`, `npm run lint`, `npm run build` y `node --test src/lib/*.test.ts src/services/auth/*.test.ts` en una versión de Node con soporte para TypeScript. Las pruebas unitarias usan datos ficticios. Esta etapa no requiere SQL ni migraciones.
+
+## Confirmación de eliminación de tareas
+
+- En el modo edición de un proyecto, «Eliminar» abre un diálogo con el nombre de la tarea. Cancelar o cerrar con Escape no cambia el borrador ni los datos persistidos.
+- Al confirmar, se espera el resultado de la eliminación. Supabase elimina en cascada las subtareas, dependencias y bloques de agenda relacionados. Si el servidor devuelve un error, se conserva el diálogo y el borrador.
+- El borrado confirmado es inmediato e independiente de «Guardar cambios». Se quita la tarea y sus referencias del borrador y se conservan las demás ediciones pendientes. «Cancelar» del modo edición descarta solo esas ediciones.
