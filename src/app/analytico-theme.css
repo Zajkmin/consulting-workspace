@@ -599,12 +599,12 @@ html[data-theme="dark"]:has(.topbar) {
 :where(body:has(.topbar)) input:hover,
 :where(body:has(.topbar)) select:hover,
 :where(body:has(.topbar)) textarea:hover { border-color: var(--an-blue); }
-:where(body:has(.topbar)) input:focus,
+:where(body:has(.topbar)) input:not(:where(.subtask-row > [type="checkbox"])):focus,
 :where(body:has(.topbar)) select:focus,
 :where(body:has(.topbar)) textarea:focus,
 :where(body:has(.topbar)) .inline-edit-row input:focus,
 :where(body:has(.topbar)) .inline-edit-row select:focus,
-:where(body:has(.topbar)) .task-edit-row input:focus,
+:where(body:has(.topbar)) .task-edit-row input:not(:where([type="checkbox"])):focus,
 :where(body:has(.topbar)) .task-edit-row select:focus {
   border-color: var(--an-teal); box-shadow: 0 0 0 3px rgb(51 128 157 / 22%); background: var(--an-surface);
 }
