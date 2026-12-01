@@ -32,9 +32,9 @@ El administrador puede crear, editar, archivar o eliminar proyectos y áreas. De
 ## Portal del Consultor · correcciones funcionales de Etapa 1
 
 - Los responsables se muestran a partir del identificador del perfil y, para datos históricos, del identificador, correo o nombre guardado. La presentación de las subtareas incluye sus responsables distintos, sin cambiar asignaciones ni permisos.
-- Inicio, Proyecto, Resumen y Gantt usan los mismos estados calculados de versión. Una versión validada o completada cuenta como completada. La revisión explícita, o derivada de tareas al 100 %, conserva prioridad sobre el atraso por fecha. Las categorías completada, en curso, en revisión, pendiente y atrasada son disjuntas. El indicador combinado del Gantt incluye en curso y en revisión.
+- Inicio, Proyecto, Resumen y Gantt usan los mismos estados calculados de versión. Una versión validada o completada cuenta como completada. El estado de revisión mantiene la posibilidad de validar incluso cuando la fecha de la versión ya venció. Las categorías completada, en curso, en revisión, pendiente y atrasada son disjuntas. El indicador combinado del Gantt incluye en curso y en revisión.
 - El avance de una tarea es 100 % si está completada y 0 % en los demás estados. Cada versión calcula el porcentaje de tareas completadas. Los promedios por iniciativa y proyecto se conservan. Las colecciones vacías tienen avance 0 %. El Resumen abarca el proyecto completo y no presupone una semana.
-- Un vencimiento válido anterior al día civil de Asunción marca una tarea abierta como atrasada en la presentación, excepto si está en revisión. Vencer hoy no significa estar atrasada. La fecha de Inicio y la semana de Agenda usan la misma zona horaria.
+- Solo las versiones tienen fechas de inicio y finalización. Un vencimiento válido anterior al día civil de Asunción marca como «Atrasada» una versión incompleta. Agenda muestra «Versión atrasada» en las tareas relacionadas y retira el aviso al extender el plazo, completar o validar la versión. Las tareas y las iniciativas con estado histórico `Retrasada` se muestran como «Pendiente» si no aplica otro estado de flujo. Esta presentación conserva el estado almacenado.
 - Los formularios revisados conservan la entrada ante un error, esperan la respuesta antes de cerrar y muestran el aviso existente. Los cambios de Agenda se realizan en secuencia y conservan los guardados ya confirmados si falla una operación posterior.
 - La preferencia de tema conserva la clave `consulting-theme`. El documento la aplica desde el inicio y sigue los cambios del sistema cuando está elegido Sistema. La paleta y el archivado de proyectos se mantienen.
 
@@ -58,3 +58,14 @@ El código deriva el avance de cada tarea de su estado y normaliza el porcentaje
 ## Orden manual de tareas
 
 Proyecto permite reorganizar tareas dentro de su versión desde el control de tres líneas, con mouse, táctil o teclado. El servidor aplica los permisos de gestión del proyecto y el orden no forma parte del borrador de edición. El control requiere la lista completa y se deshabilita mientras la migración 006 no esté disponible. La migración quedó registrada como `20261130194225_version_task_orders` en `gestion-trabajo-dev`. La validación real en Chrome confirmó guardado y recarga, dos sesiones con control de revisión, permisos por rol, teclado, tacto y edición posterior. El [contexto técnico](docs/propuesta-orden-tareas.md) documenta los resultados y la reversión.
+
+## Respuesta inmediata al actualizar tareas
+
+- Completar y reabrir cambia al instante el checkbox, el tachado y el avance de la tarea, su versión y su iniciativa. La acción rápida, el marcado de subtareas existentes y los resultados de Agenda usan el mismo mecanismo. Los formularios de edición y las acciones destructivas esperan confirmación.
+- El portal conserva los datos confirmados y reaplica sobre ellos los cambios pendientes. Las escrituras que devuelven el espacio de trabajo se procesan en orden y cada cambio de tarea usa su última revisión confirmada. Si falla una escritura, se retira solo su proyección y se informa el error. El reordenamiento conserva su propia revisión.
+- Medición en Chrome contra Supabase Dev con datos temporales. El cambio visible tardó de 26 a 30 ms. Reabrir se confirmó en 3,41 s sin demora inducida. Completar se confirmó en 4,43 s desde que se liberó la solicitud retenida por 4 s en Chrome. Son mediciones del portal hasta el aviso de confirmación, que incluyen la escritura y la lectura del espacio de trabajo.
+
+
+## Próxima publicación
+
+El [informe de preparación](docs/preparacion-produccion.md) describe las verificaciones, el alcance de Git, las migraciones 006 y 007 y los procedimientos de BanaHosting y reversión. La migración 007 conserva un respaldo de las fechas históricas y debe ensayarse con PostgREST en un entorno de desarrollo aprobado antes del corte de producción.

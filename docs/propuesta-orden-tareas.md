@@ -1,6 +1,6 @@
 # Orden manual de tareas
 
-La migración 006 ya está aplicada en `gestion-trabajo-dev` con el registro `20261130194225_version_task_orders`. El reordenamiento se verificó desde Chrome en el servidor local existente conectado a Supabase Dev. La revisión final precede al commit.
+La migración 006 ya está aplicada en `gestion-trabajo-dev` con el registro `20261130194225_version_task_orders`. El reordenamiento se verificó desde Chrome en el servidor local existente conectado a Supabase Dev. La preparación de producción se documenta en el [informe de publicación](preparacion-produccion.md).
 
 ## Persistencia
 
@@ -37,3 +37,7 @@ La tabla tiene RLS habilitada y el RPC solo está disponible para el backend con
 Antes de aprobar el cambio, confirmar que existe una ventana sin escrituras y acordar si el orden manual debe respaldarse. Deshabilitar el uso del control y esperar a que terminen los guardados en curso antes de revertir. Exportar las filas de orden si se necesitan para auditoría o restauración futura. Ejecutar el [SQL de reversión](../supabase/rollback/006_version_task_orders.sql) como una transacción aprobada. Quita los triggers, el RPC y la tabla de orden sin reescribir tareas, subtareas ni versiones. El portal volverá al listado sin orden manual. Coordinar el historial de migraciones con el procedimiento que se use para desplegar en Dev.
 
 La revisión de compatibilidad previa comprobó PostgreSQL 17.12, claves de texto y sellos de tiempo timestamptz. El rol authenticated carece de escritura directa en las tablas que activan los triggers. Las pruebas reales confirmaron la lectura y el guardado del orden desde el backend a través de PostgREST.
+
+## Convivencia con las actualizaciones optimistas
+
+El checkbox de una tarea guarda solo su estado y avance con la revisión confirmada de la tarea. El orden usa su propio registro y revisión por versión. Cuando vuelve una respuesta con el espacio de trabajo completo, el cliente conserva cualquier orden ya confirmado con una revisión superior y vuelve a proyectar los cambios de tareas que sigan pendientes. Los borradores de edición solo envían las filas que el usuario cambió.
