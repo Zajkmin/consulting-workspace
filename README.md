@@ -68,4 +68,4 @@ Proyecto permite reorganizar tareas dentro de su versión desde el control de tr
 
 ## Próxima publicación
 
-El [informe de preparación](docs/preparacion-produccion.md) describe las verificaciones, el alcance de Git, las migraciones 006 y 007 y los procedimientos de BanaHosting y reversión. La migración 007 conserva un respaldo de las fechas históricas y debe ensayarse con PostgREST en un entorno de desarrollo aprobado antes del corte de producción.
+El [informe de preparación](docs/preparacion-produccion.md) describe las verificaciones, el alcance de Git, las migraciones 006 y 007 y los procedimientos de BanaHosting y reversión. La migración 007 conserva un respaldo de las fechas históricas y ya se verificó con PostgREST en Supabase Dev. En Producción quedan pendientes 006 y 007, en ese orden.
