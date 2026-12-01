@@ -142,9 +142,22 @@ async function assertSafeTarget(client:SupabaseAdminRestClient,plan:MigrationPla
 }
 
 async function applyPlan(client:SupabaseAdminRestClient,plan:MigrationPlan):Promise<void>{
+  // Los campos antiguos se importan solo si el destino todavía los conserva.
+  const legacyDates = await client.select<Row>("tasks","deadline").then(() => true, error => {
+    if (error instanceof SupabaseMigrationError && error.responseCode === "42703") return false;
+    throw error;
+  });
   for(const step of steps(plan)){
     for(let offset=0;offset<step.rows.length;offset+=BATCH_SIZE){
-      await client.upsert(step.table,step.rows.slice(offset,offset+BATCH_SIZE),step.conflict);
+      const rows = step.rows.slice(offset,offset+BATCH_SIZE);
+      if (!legacyDates && (step.table === "tasks" || step.table === "initiatives")) {
+        await client.upsert(step.table,rows.map(row => {
+          const record = { ...row };
+          delete record.deadline;
+          delete record.start_date;
+          return record;
+        }),step.conflict);
+      } else await client.upsert(step.table,rows,step.conflict);
     }
   }
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DeliverableVersion, Initiative, Task } from "../types/index.ts";
 import { asuncionDate, calendarLabel, isPastDeadline } from "./dates.ts";
-import { countStatuses, effectiveTaskStatus, effectiveVersionStatus, projectProgress, taskProgress, versionProgress, withTaskProgress } from "./format.ts";
+import { countStatuses, effectiveInitiativeStatus, effectiveTaskStatus, effectiveVersionStatus, overdueVersionIds, projectProgress, taskProgress, versionProgress, withTaskProgress, workflowStatuses } from "./format.ts";
 
 const today = "2026-11-25";
 const version: DeliverableVersion = {
@@ -11,7 +11,7 @@ const version: DeliverableVersion = {
 };
 const task: Task = {
   id: "t", projectId: "p", initiativeId: "i", versionId: "v", title: "Tarea", description: "",
-  assignedTo: "Ana", priority: "Media", deadline: "2026-11-24", status: "En curso",
+  assignedTo: "Ana", priority: "Media", status: "En curso",
   estimatedMinutes: 0, progress: 40, splittable: true, dependencies: [], subtasks: [],
 };
 
@@ -27,20 +27,39 @@ test("el vencimiento usa el día civil de Asunción y admite fechas ausentes o i
   assert.equal(calendarLabel(today, { weekday: "long" }), "miércoles");
 });
 
-test("el atraso calculado no reemplaza la revisión, la finalización ni el estado persistido", () => {
-  assert.equal(effectiveTaskStatus(task, today), "Retrasada");
-  assert.equal(task.status, "En curso");
-  assert.equal(effectiveTaskStatus({ ...task, deadline: today }, today), "En curso");
-  assert.equal(effectiveTaskStatus({ ...task, status: "En revisión" }, today), "En revisión");
-  assert.equal(effectiveTaskStatus({ ...task, status: "Completada" }, today), "Completada");
-  assert.equal(effectiveTaskStatus({ ...task, status: "Retrasada", deadline: "" }, today), "Retrasada");
+test("una tarea vencida conserva su estado de flujo y un atraso histórico solo se interpreta para mostrarlo", () => {
+  for (const status of workflowStatuses) {
+    const overdueTask = { ...task, status };
+    assert.equal(effectiveTaskStatus(overdueTask), status);
+  }
+  const historicalTask = { ...task, status: "Retrasada" as const };
+  assert.equal(effectiveTaskStatus(historicalTask), "Pendiente");
+  assert.equal(historicalTask.status, "Retrasada");
+  assert.deepEqual(workflowStatuses, ["Pendiente", "En curso", "En revisión", "Completada"]);
+});
+
+test("el atraso de una versión no se propaga a su iniciativa ni a sus tareas", () => {
+  const initiative = { id: version.initiativeId, status: "Pendiente" as const };
+  const overdue = { ...version, status: "En curso" as const, deadline: "2026-11-24" };
+  assert.equal(effectiveVersionStatus(overdue, [task], today), "Retrasada");
+  assert.equal(effectiveInitiativeStatus(initiative, [overdue], [task]), "En curso");
+  assert.equal(effectiveTaskStatus(task), "En curso");
+
+  const historical = { ...initiative, status: "Retrasada" as const };
+  const storedLate = { ...overdue, status: "Retrasada" as const };
+  assert.equal(effectiveInitiativeStatus(historical, [storedLate], [task]), "Pendiente");
+  assert.equal(historical.status, "Retrasada");
+
+  const inReview = { ...overdue, id: "review", status: "En revisión" as const };
+  assert.equal(effectiveInitiativeStatus(initiative, [overdue, inReview], [task]), "En revisión");
+  assert.equal(effectiveInitiativeStatus(initiative, [{ ...overdue, validated: true }], [task]), "Completada");
 });
 
 test("las versiones se distribuyen en categorías disjuntas y conservan la validación", () => {
   const statuses = [
     effectiveVersionStatus(version, [], today),
     effectiveVersionStatus({ ...version, status: "En curso", deadline: "" }, [], today),
-    effectiveVersionStatus({ ...version, deadline: "2026-11-24" }, [{ ...task, status: "Completada", progress: 0 }], today),
+    effectiveVersionStatus(version, [{ ...task, status: "Completada", progress: 0 }], today),
     effectiveVersionStatus({ ...version, validated: true, deadline: "2026-11-24" }, [], today),
     effectiveVersionStatus({ ...version, deadline: "2026-11-24" }, [task], today),
   ];
@@ -48,13 +67,13 @@ test("las versiones se distribuyen en categorías disjuntas y conservan la valid
     Pendiente: 1, "En curso": 1, "En revisión": 1, Completada: 1, Retrasada: 1,
   });
   assert.equal(Object.values(countStatuses(statuses)).reduce((total, value) => total + value, 0), statuses.length);
-  assert.equal(effectiveVersionStatus({ ...version, status: "En revisión", deadline: "2026-11-24" }, [task], today), "En revisión");
+  assert.equal(effectiveVersionStatus({ ...version, status: "En revisión", deadline: "2026-11-24" }, [task], today), "Retrasada");
 });
 
 test("el avance usa tareas, versiones e iniciativas reales sin porcentajes de relleno", () => {
   const first: Initiative = {
     id: "i", projectId: "p", area: "Datos", name: "Primera", owner: "Ana",
-    status: "En curso", startDate: "", deadline: "", impact: "Medio", versionIds: ["v"],
+    status: "En curso", impact: "Medio", versionIds: ["v"],
   };
   const completed = { ...task, id: "t2", status: "Completada" as const, progress: 0 };
   const data = { tasks: [task, completed, { ...completed, id: "t3" }, { ...task, id: "t4" }, { ...task, id: "t5" }], versions: [version] };
@@ -90,4 +109,16 @@ test("completar y reabrir normaliza el valor que se guarda y se recarga", () => 
 
 test("una tarea abierta con avance histórico de 100 no habilita la revisión automática", () => {
   assert.equal(effectiveVersionStatus(version, [{ ...task, progress: 100 }], today), "Pendiente");
+});
+
+test("Agenda solo avisa por la fecha efectiva de una versión incompleta", () => {
+  const overdue = { ...version, deadline: "2026-11-24", status: "En revisión" as const };
+  const undatedTask = { ...task, priority: "Alta" as const };
+  assert.deepEqual([...overdueVersionIds([overdue], [undatedTask], today)], [version.id]);
+  assert.deepEqual([...overdueVersionIds([{ ...overdue, deadline: today }], [undatedTask], today)], []);
+  assert.deepEqual([...overdueVersionIds([{ ...overdue, validated: true }], [undatedTask], today)], []);
+  assert.deepEqual([...overdueVersionIds([{ ...overdue, status: "Completada" }], [undatedTask], today)], []);
+  assert.equal(effectiveVersionStatus({ ...overdue, deadline: today, status: "Retrasada" }, [undatedTask], today), "Pendiente");
+  assert.equal(undatedTask.status, "En curso");
+  assert.equal(undatedTask.priority, "Alta");
 });

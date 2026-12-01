@@ -17,7 +17,7 @@ const workspace: AppData = {
   projects: projectIds.map(id => ({ id, name: id, color: "#004f76", area: "Datos", active: id !== "archived" })),
   initiatives: projectIds.map(id => ({
     id, projectId: id, name: id, area: "Datos", status: "Pendiente", owner: user.name,
-    startDate: "", deadline: "", impact: "Medio", versionIds: [id],
+    impact: "Medio", versionIds: [id],
   })),
   versions: projectIds.map(id => ({
     id, initiativeId: id, code: "V1.0", name: id, status: "Pendiente", owner: user.name,
@@ -25,7 +25,7 @@ const workspace: AppData = {
   })),
   tasks: projectIds.map(id => ({
     id, projectId: id, initiativeId: id, versionId: id, title: id, description: "",
-    priority: "Media", status: "Pendiente", deadline: "", estimatedMinutes: 0,
+    priority: "Media", status: "Pendiente", estimatedMinutes: 0,
     splittable: true, progress: 0, assignedTo: user.name, assignedProfileId: user.id,
     dependencies: [], subtasks: [],
   })),

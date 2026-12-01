@@ -11,7 +11,7 @@ import type { Task } from "@/types";
 const priority = { Alta: 0, Media: 1, Baja: 2 } as const;
 
 export function TaskTable() {
-  const { data, today } = useApp();
+  const { data } = useApp();
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState("Todas");
   const [projectId, setProjectId] = useState("Todos");
@@ -147,7 +147,7 @@ export function TaskTable() {
                         <span>{assignees}</span>
                       </div>
                     </td>
-                    <td><StatusPill value={effectiveTaskStatus(task, today)} /></td>
+                    <td><StatusPill value={effectiveTaskStatus(task)} /></td>
                   </tr>
                 );
               })}

@@ -22,28 +22,44 @@ export const initiativeProgress = (initiative: Initiative, data: Pick<AppData, "
 export const projectProgress = (initiatives: Initiative[], data: Pick<AppData, "versions" | "tasks">) =>
   average(initiatives.map(initiative => initiativeProgress(initiative, data)));
 
-export function effectiveTaskStatus(task: Pick<Task, "status" | "deadline">, today: string): TaskStatus {
-  if (task.status === "Completada" || task.status === "En revisión") return task.status;
-  return isPastDeadline(task.deadline, today) ? "Retrasada" : task.status;
+export const workflowStatuses = ["Pendiente", "En curso", "En revisión", "Completada"] as const;
+type WorkflowStatus = (typeof workflowStatuses)[number];
+
+export function workflowStatus(status: TaskStatus): WorkflowStatus {
+  return status === "Retrasada" ? "Pendiente" : status;
 }
 
-export function effectiveVersionStatus(version: DeliverableVersion, tasks: Task[], today = asuncionDate()): TaskStatus {
+export function effectiveTaskStatus(task: Pick<Task, "status">): WorkflowStatus {
+  return workflowStatus(task.status);
+}
+
+export function versionWorkflowStatus(version: DeliverableVersion, tasks: Task[]): WorkflowStatus {
   if (version.validated || version.status === "Completada") return "Completada";
   const related = tasks.filter(task => task.versionId === version.id);
   if (version.status === "En revisión" || (related.length && related.every(task => taskProgress(task) === 100))) {
     return "En revisión";
   }
-  return isPastDeadline(version.deadline, today) ? "Retrasada" : version.status;
+  return workflowStatus(version.status);
 }
 
-export function effectiveInitiativeStatus(initiative: Initiative, versions: DeliverableVersion[], tasks: Task[], today = asuncionDate()): TaskStatus {
+export function effectiveVersionStatus(version: DeliverableVersion, tasks: Task[], today = asuncionDate()): TaskStatus {
+  const status = versionWorkflowStatus(version, tasks);
+  if (status === "Completada") return status;
+  return isPastDeadline(version.deadline, today) ? "Retrasada" : status;
+}
+
+export function overdueVersionIds(versions: DeliverableVersion[], tasks: Task[], today: string): Set<string> {
+  return new Set(versions.filter(version => effectiveVersionStatus(version, tasks, today) === "Retrasada").map(version => version.id));
+}
+
+export function effectiveInitiativeStatus(initiative: Pick<Initiative, "id" | "status">, versions: DeliverableVersion[], tasks: Task[]): WorkflowStatus {
   const related = versions.filter(version => version.initiativeId === initiative.id);
-  const statuses = related.map(version => effectiveVersionStatus(version, tasks, today));
+  const statuses = related.map(version => versionWorkflowStatus(version, tasks));
   if (statuses.length && statuses.every(status => status === "Completada")) return "Completada";
-  for (const status of ["Retrasada", "En revisión", "En curso"] as const) {
+  for (const status of ["En revisión", "En curso"] as const) {
     if (statuses.includes(status)) return status;
   }
-  return initiative.status;
+  return workflowStatus(initiative.status);
 }
 
 export function countStatuses(statuses: Iterable<TaskStatus>): Record<TaskStatus, number> {

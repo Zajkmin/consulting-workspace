@@ -8,7 +8,7 @@ import { taskAssigneeLabel } from "@/lib/task-assignees";
 import type { Task } from "@/types";
 
 export function QuickTaskAction({ task, onClose }: { task: Task | null; onClose: () => void }) {
-  const { data, saveTask } = useApp();
+  const { allData, data, setTaskCompleted } = useApp();
   const { save, saving } = useConfirmedSave(onClose);
   const project = task ? data.projects.find((item) => item.id === task.projectId) : undefined;
   const initiative = task ? data.initiatives.find((item) => item.id === task.initiativeId) : undefined;
@@ -23,12 +23,9 @@ export function QuickTaskAction({ task, onClose }: { task: Task | null; onClose:
 
   if (!task) return null;
 
+  const current = allData.tasks.find(item => item.id === task.id) ?? task;
   const completeTask = () => {
-    void save(() => saveTask({
-      ...task,
-      status: "Completada",
-      subtasks: task.subtasks.map((subtask) => ({ ...subtask, completed: true })),
-    }));
+    void save(() => setTaskCompleted(task.id, true, true));
   };
 
   return (
@@ -41,7 +38,7 @@ export function QuickTaskAction({ task, onClose }: { task: Task | null; onClose:
         <p className="quick-task-context">{initiative?.name ?? "Sin iniciativa"}{version ? ` · ${version.code}` : ""}</p>
         <div className="quick-task-meta">
           <span>{taskAssigneeLabel(task, data.users)}</span>
-          <span>{taskProgress(task)}% de avance</span>
+          <span>{taskProgress(current)}% de avance</span>
           <span>{task.subtasks.length} subtareas</span>
         </div>
         <div className="quick-task-actions">

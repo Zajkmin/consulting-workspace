@@ -63,7 +63,7 @@ export function UserProfilePage() {
   );
 
   const initiativeStatuses = myInitiatives.map((initiative) =>
-    effectiveInitiativeStatus(initiative, allData.versions, allData.tasks, today),
+    effectiveInitiativeStatus(initiative, allData.versions, allData.tasks),
   );
   const versionStatuses = myVersions.map((version) =>
     effectiveVersionStatus(version, allData.tasks, today),

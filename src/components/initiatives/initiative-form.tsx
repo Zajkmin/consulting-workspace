@@ -41,8 +41,6 @@ export function InitiativeForm({
     [impact, setImpact] = useState<"Alto" | "Medio" | "Bajo">("Medio"),
     [responsible, setResponsible] = useState<string[]>([data.user.name]),
     [status, setStatus] = useState<TaskStatus>("Pendiente"),
-    [startDate, setStartDate] = useState(today),
-    [deadline, setDeadline] = useState(""),
     [firstVersion, setFirstVersion] = useState(true),
     [versionName, setVersionName] = useState("Primera entrega"),
     [versionCode, setVersionCode] = useState("V1"),
@@ -80,10 +78,6 @@ export function InitiativeForm({
   const submit = () => {
     if (!responsible.length)
       return setError("Seleccioná al menos un responsable para la iniciativa.");
-    if (deadline && deadline < startDate)
-      return setError(
-        "La fecha fin de la iniciativa no puede ser anterior al inicio.",
-      );
     if (firstVersion && !versionDeadline)
       return setError("Definí la fecha fin de la primera versión.");
     if (firstVersion && versionDeadline < versionStartDate)
@@ -105,8 +99,6 @@ export function InitiativeForm({
         status,
         owner: primary,
         owners: responsible,
-        startDate,
-        deadline,
         impact,
         versionIds: [],
       },
@@ -135,7 +127,6 @@ export function InitiativeForm({
               description: task.description.trim(),
               priority: task.priority,
               status: "Pendiente",
-              deadline: versionDeadline,
               estimatedMinutes: 0,
               splittable: true,
               progress: 0,
@@ -253,22 +244,6 @@ export function InitiativeForm({
             <option>Alto</option>
             <option>Bajo</option>
           </select>
-        </label>
-        <label>
-          Fecha de inicio
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-        </label>
-        <label {...tip("Opcional; podés dejarla sin definir.")}>
-          Fecha fin de la iniciativa (opcional)
-          <input
-            type="date"
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-          />
         </label>
         <label className="checkbox-label first-version">
           <input

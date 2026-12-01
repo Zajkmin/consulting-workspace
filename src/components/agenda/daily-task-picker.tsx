@@ -10,9 +10,11 @@ const priorityOrder = { Alta: 0, Media: 1, Baja: 2 } as const;
 export function DailyTaskPicker({
   date,
   onDone,
+  lateVersions,
 }: {
   date: string;
   onDone: () => void;
+  lateVersions: ReadonlySet<string>;
 }) {
   const { save: confirmSave, saving } = useConfirmedSave(onDone);
   const { data, currentUser, saveBlock, deleteBlock } = useApp(),
@@ -107,6 +109,7 @@ export function DailyTaskPicker({
                 <small>
                   {project?.name} · {initiative?.name} · {task.assignedTo}
                 </small>
+                {lateVersions.has(task.versionId) && <small className="agenda-version-late">Versión atrasada</small>}
               </span>
               <em>{task.priority}</em>
             </label>

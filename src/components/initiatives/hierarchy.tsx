@@ -12,6 +12,9 @@ import {
   initiativeProgress,
   taskProgress,
   versionProgress,
+  versionWorkflowStatus,
+  workflowStatus,
+  workflowStatuses,
 } from "@/lib/format";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
@@ -23,15 +26,8 @@ import taskListStyles from "./version-task-list.module.css";
 import { InitiativeForm } from "./initiative-form";
 import { VersionForm } from "./version-form";
 import { AreaForm } from "@/components/projects/area-form";
-import type { DeliverableVersion, Initiative, Task, TaskStatus } from "@/types";
-const statuses: TaskStatus[] = [
-    "Pendiente",
-    "En curso",
-    "En revisión",
-    "Completada",
-    "Retrasada",
-  ],
-  emptyFilters = {
+import type { AppData, DeliverableVersion, Initiative, Task } from "@/types";
+const emptyFilters = {
     text: "",
     progress: "all",
     initiativeOwner: "all",
@@ -51,7 +47,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
       allData,
       today,
       currentUser,
-      saveTask,
+      setTaskCompleted,
       saveHierarchy,
       deleteInitiative,
       deleteVersion,
@@ -71,6 +67,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
     [areaForm, setAreaForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<Pick<Task, "id" | "title"> | null>(null);
+  const draftBaseline = useRef<Pick<AppData, "initiatives" | "versions" | "tasks"> | null>(null);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const saveChangesButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -121,7 +118,9 @@ export function Hierarchy({ projectId }: { projectId: string }) {
           version.initiativeId === initiativeId &&
           (filters.versionOwner === "all" ||
             version.owner === filters.versionOwner) &&
-          (filters.taskOwner === "all" || visibleTasks(version.id).length > 0),
+          (filters.taskOwner === "all" || visibleTasks(version.id).length > 0) &&
+        (!filters.start || version.startDate === filters.start) &&
+        (!filters.deadline || version.deadline === filters.deadline),
       ),
     matchesProgress = (value: number) =>
       filters.progress === "all" ||
@@ -142,11 +141,9 @@ export function Hierarchy({ projectId }: { projectId: string }) {
         ) &&
         (filters.initiativeOwner === "all" ||
           names.includes(filters.initiativeOwner)) &&
-        ((filters.versionOwner === "all" && filters.taskOwner === "all") ||
+        ((filters.versionOwner === "all" && filters.taskOwner === "all" && !filters.start && !filters.deadline) ||
           matchingVersions.length > 0) &&
-        (!filters.start || i.startDate === filters.start) &&
-        (!filters.deadline || i.deadline === filters.deadline) &&
-        (filters.status === "all" || effectiveInitiativeStatus(i, sourceV, calculationTasks, today) === filters.status) &&
+        (filters.status === "all" || effectiveInitiativeStatus(i, sourceV, calculationTasks) === filters.status) &&
         (filters.impact === "all" || i.impact === filters.impact)
       );
     }),
@@ -195,11 +192,11 @@ export function Hierarchy({ projectId }: { projectId: string }) {
         ),
         ids = new Set(initiatives.map((i) => i.id)),
         versions = data.versions.filter((v) => ids.has(v.initiativeId));
+      const tasks = data.tasks.filter(task => task.projectId === projectId);
+      draftBaseline.current = { initiatives, versions, tasks };
       setDraftI(structuredClone(initiatives));
       setDraftV(structuredClone(versions));
-      setDraftT(
-        structuredClone(data.tasks.filter((t) => t.projectId === projectId)),
-      );
+      setDraftT(structuredClone(tasks));
       setEditing(true);
     },
     updateI = (
@@ -253,12 +250,8 @@ export function Hierarchy({ projectId }: { projectId: string }) {
       }, 0);
     },
     toggleValidation = (versionId: string, validated: boolean) => {
-      const versions = data.versions.map((version) =>
-        version.id === versionId
-          ? { ...version, validated, status: validated ? "Completada" as const : "En revisión" as const }
-          : version,
-      );
-      saveHierarchy(data.initiatives, versions, data.tasks);
+      const version = data.versions.find(item => item.id === versionId);
+      if (version) saveHierarchy([], [{ ...version, validated, status: validated ? "Completada" : "En revisión" }], []);
     };
   return (
     <>
@@ -364,7 +357,12 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                     disabled={saving}
                     onClick={async () => {
                       setSaving(true);
-                      const saved = await saveHierarchy(draftI, draftV, draftT);
+                      const baseline = draftBaseline.current;
+                      const saved = await saveHierarchy(
+                        editedRows(draftI, baseline?.initiatives),
+                        editedRows(draftV, baseline?.versions),
+                        editedRows(draftT, baseline?.tasks),
+                      );
                       setSaving(false);
                       if (saved !== false) setEditing(false);
                     }}
@@ -438,13 +436,13 @@ export function Hierarchy({ projectId }: { projectId: string }) {
             ))}
           </select>
           <input
-            aria-label="Filtrar inicio"
+            aria-label="Filtrar inicio de versión"
             type="date"
             value={filters.start}
             onChange={(e) => setFilter("start", e.target.value)}
           />
           <input
-            aria-label="Filtrar fecha fin"
+            aria-label="Filtrar fecha fin de versión"
             type="date"
             value={filters.deadline}
             onChange={(e) => setFilter("deadline", e.target.value)}
@@ -455,7 +453,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
             onChange={(e) => setFilter("status", e.target.value)}
           >
             <option value="all">Todos los estados</option>
-            {statuses.map((status) => (
+            {workflowStatuses.map((status) => (
               <option key={status}>{status}</option>
             ))}
           </select>
@@ -550,10 +548,10 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                       />
                       <Progress value={initiativeProgress(i, calculationData)} />
                       <Owners names={i.owners?.length ? i.owners : [i.owner]} />
-                      <span>{formatDate(i.startDate)}</span>
-                      <span>{formatDate(i.deadline)}</span>
+                      <span />
+                      <span />
                       <span>
-                        <StatusPill value={effectiveInitiativeStatus(i, sourceV, calculationTasks, today)} />
+                        <StatusPill value={effectiveInitiativeStatus(i, sourceV, calculationTasks)} />
                       </span>
                       <span className="impact">{i.impact}</span>
                     </div>
@@ -621,7 +619,7 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                   <StatusPill value={effectiveVersionStatus(v, calculationTasks, today)} />
                                 </span>
                                 <span className="validation-cell">
-                                  {effectiveVersionStatus(v, calculationTasks, today) === "En revisión" && canEdit ? (
+                                  {versionWorkflowStatus(v, calculationTasks) === "En revisión" && canEdit ? (
                                     <label className="validation-check">
                                       <input type="checkbox" checked={Boolean(v.validated)} onChange={(event) => toggleValidation(v.id, event.target.checked)} />
                                       <span>¿Ya validado?</span>
@@ -679,20 +677,12 @@ export function Hierarchy({ projectId }: { projectId: string }) {
                                             (!canEdit && t.assignedTo !== currentUser?.name)
                                           }
                                           aria-label={`Marcar ${t.title} como completada`}
-                                          onChange={(event) =>
-                                            saveTask({
-                                              ...t,
-                                              status: event.target.checked
-                                                ? "Completada"
-                                                : "Pendiente",
-                                            })
-                                          }
+                                          onChange={event => setTaskCompleted(t.id, event.target.checked)}
                                         />
                                         <span>
                                           {t.title}
                                           <small>
                                             {t.priority}
-                                            {effectiveTaskStatus(t, today) === "Retrasada" && <> · <span className="overdue">Atrasada</span></>}
                                             {t.dependencies.length
                                               ? ` · depende de ${t.dependencies.length}`
                                               : ""}
@@ -930,19 +920,11 @@ function InitiativeEditRow({
           <option key={name}>{name}</option>
         ))}
       </select>
-      <input
-        type="date"
-        value={item.startDate}
-        onChange={(e) => update(item.id, "startDate", e.target.value)}
-      />
-      <input
-        type="date"
-        value={item.deadline}
-        onChange={(e) => update(item.id, "deadline", e.target.value)}
-      />
+      <span />
+      <span />
       <Select
-        value={item.status}
-        options={statuses}
+        value={workflowStatus(item.status)}
+        options={workflowStatuses}
         onChange={(v) => update(item.id, "status", v)}
       />
       <Select
@@ -1009,8 +991,8 @@ function VersionEditRow({
         onChange={(e) => update(item.id, "deadline", e.target.value)}
       />
       <Select
-        value={item.status}
-        options={statuses}
+        value={workflowStatus(item.status)}
+        options={workflowStatuses}
         onChange={(v) => update(item.id, "status", v)}
       />
       <span className="muted-cell">Heredado</span>
@@ -1124,13 +1106,18 @@ function TaskEditRow({
         onChange={(v) => update(item.id, "assignedTo", v)}
       />
       <Select
-        value={item.status}
-        options={statuses}
+        value={effectiveTaskStatus(item)}
+        options={workflowStatuses}
         onChange={(v) => update(item.id, "status", v)}
       />
     </div>
   );
 }
+function editedRows<T extends { id: string }>(draft: T[], baseline: T[] = []): T[] {
+  const previous = new Map(baseline.map(item => [item.id, item]));
+  return draft.filter(item => JSON.stringify(item) !== JSON.stringify(previous.get(item.id)));
+}
+
 function Select({
   value,
   options,

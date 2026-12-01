@@ -7,7 +7,6 @@ export async function settleWorkspaceSave<T>(
   success: string,
   apply: (data: T) => void,
   notify: (message: string, kind: "success" | "error") => void,
-  rollback?: T,
 ): Promise<boolean> {
   try {
     const result = await work;
@@ -16,11 +15,9 @@ export async function settleWorkspaceSave<T>(
       notify(success, "success");
       return true;
     }
-    const latest = result.data ?? rollback;
-    if (latest !== undefined) apply(latest);
+    if (result.data !== undefined) apply(result.data);
     notify(`${result.message} Código: ${result.errorId}`, "error");
   } catch {
-    if (rollback !== undefined) apply(rollback);
     notify("No se pudo confirmar el guardado. Verificá el estado antes de reintentar.", "error");
   }
   return false;

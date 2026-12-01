@@ -70,7 +70,7 @@
 }
 .project-stats b, .day-label b, .project-choice b,
 .users-summary b, .empty b { color: var(--text); }
-.project-stats .late b, .overdue { color: var(--red); }
+.project-stats .late b { color: var(--red); }
 .project-card, .table-wrap, .modal, .drawer, .account-menu,
 .users-row, .pending-row, .gantt-wrap, .initiative-lane,
 .detail-panel, .quick-task-modal, .side-card, .time-block,
@@ -425,8 +425,7 @@ html[data-theme="dark"]:has(.topbar) {
 :where(body:has(.topbar)) .project-card > small,
 :where(body:has(.topbar)) .project-stats { color: var(--an-muted); }
 :where(body:has(.topbar)) .project-stats b { color: var(--an-text); }
-:where(body:has(.topbar)) .project-stats .late b,
-:where(body:has(.topbar)) .overdue { color: var(--an-late-text); }
+:where(body:has(.topbar)) .project-stats .late b { color: var(--an-late-text); }
 :where(body:has(.topbar)) .summary-card,
 :where(body:has(.topbar)) .stat-box,
 :where(body:has(.topbar)) .profile-stat-card,
@@ -652,7 +651,6 @@ html[data-theme="dark"]:has(.topbar) {
 :where(body:has(.topbar)) .retrasada,
 :where(body:has(.topbar)) .alta,
 :where(body:has(.topbar)) .badge.late,
-:where(body:has(.topbar)) .summary-status.late,
 :where(body:has(.topbar)) .atrasada { background: var(--st-late-bg); color: var(--an-status-text); --an-status-text: var(--st-late); }
 :where(body:has(.topbar)) .priority-alto { background: var(--st-late-bg); color: var(--st-late); }
 :where(body:has(.topbar)) .priority-medio { background: var(--st-rev-bg); color: var(--st-rev); }

@@ -2,20 +2,16 @@
 
 import Link from "next/link";
 import { useApp } from "@/hooks/use-app";
-import { countStatuses, effectiveInitiativeStatus, effectiveTaskStatus, effectiveVersionStatus, formatDate, projectProgress, taskProgress } from "@/lib/format";
+import { countStatuses, effectiveInitiativeStatus, effectiveTaskStatus, effectiveVersionStatus, projectProgress, taskProgress } from "@/lib/format";
 import { calendarLabel } from "@/lib/dates";
 import { taskAssigneeLabel } from "@/lib/task-assignees";
-import type { TaskStatus } from "@/types";
 
-const statusClass: Record<TaskStatus, string> = {
+const statusClass: Record<ReturnType<typeof effectiveTaskStatus>, string> = {
   Pendiente: "summary-status pending",
   "En curso": "summary-status active",
   "En revisión": "summary-status review",
   Completada: "summary-status done",
-  Retrasada: "summary-status late",
 };
-
-const statusLabel = (value: TaskStatus) => value === "Retrasada" ? "Atrasada" : value;
 
 export function SummaryPage({ projectId }: { projectId?: string }) {
   const { allData, currentUser, today } = useApp();
@@ -35,10 +31,10 @@ export function SummaryPage({ projectId }: { projectId?: string }) {
   const initiativeIds = new Set(initiatives.map((item) => item.id));
   const versions = allData.versions.filter((item) => initiativeIds.has(item.initiativeId));
   const tasks = allData.tasks.filter((item) => item.projectId === project.id);
-  const pendingTasks = tasks.filter((task) => task.status !== "Completada").sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
-  const taskCounts = countStatuses(tasks.map(task => effectiveTaskStatus(task, today)));
+  const pendingTasks = tasks.filter((task) => task.status !== "Completada").sort((a, b) => a.title.localeCompare(b.title, "es"));
+  const taskCounts = countStatuses(tasks.map(task => effectiveTaskStatus(task)));
   const versionCounts = countStatuses(versions.map(version => effectiveVersionStatus(version, tasks, today)));
-  const initiativeCounts = countStatuses(initiatives.map(initiative => effectiveInitiativeStatus(initiative, versions, tasks, today)));
+  const initiativeCounts = countStatuses(initiatives.map(initiative => effectiveInitiativeStatus(initiative, versions, tasks)));
   const generalProgress = projectProgress(initiatives, { versions, tasks });
 
   const cards = [
@@ -46,7 +42,7 @@ export function SummaryPage({ projectId }: { projectId?: string }) {
     { label: "Versiones en curso", value: `${versionCounts["En curso"]}/${versions.length}`, detail: `${versionCounts.Pendiente} pendientes`, tone: "blue" },
     { label: "Iniciativas completadas", value: `${initiativeCounts.Completada}/${initiatives.length}`, detail: `${initiatives.length - initiativeCounts.Completada} iniciativas abiertas`, tone: "ink" },
     { label: "% de avance general", value: `${generalProgress}%`, detail: "avance de las iniciativas", tone: "orange" },
-    { label: "Versiones atrasadas", value: versionCounts.Retrasada, detail: "con atraso registrado o calculado", tone: "late" },
+    { label: "Versiones atrasadas", value: versionCounts.Retrasada, detail: "con fecha de finalización vencida", tone: "late" },
     { label: "Versiones en revisión", value: versionCounts["En revisión"], detail: "pendientes de validación", tone: "amber" },
   ];
 
@@ -87,13 +83,13 @@ export function SummaryPage({ projectId }: { projectId?: string }) {
         {pendingTasks.length === 0 ? <p className="summary-empty">No hay tareas pendientes. Todo está completado.</p> : (
           <div className="summary-table-scroll">
             <table className="summary-table">
-              <thead><tr><th>Tarea</th><th>Iniciativa</th><th>Estado</th><th>Responsable</th><th>Vencimiento</th><th>Avance</th></tr></thead>
+              <thead><tr><th>Tarea</th><th>Iniciativa</th><th>Estado</th><th>Responsable</th><th>Avance</th></tr></thead>
               <tbody>
                 {pendingTasks.map((task) => {
                   const initiative = initiatives.find((item) => item.id === task.initiativeId);
-                  const status = effectiveTaskStatus(task, today);
+                  const status = effectiveTaskStatus(task);
                   const progress = taskProgress(task);
-                  return <tr key={task.id}><td><strong>{task.title}</strong></td><td>{initiative?.name ?? "Sin iniciativa"}</td><td><span className={statusClass[status]}>{statusLabel(status)}</span></td><td>{taskAssigneeLabel(task, allData.users)}</td><td>{formatDate(task.deadline)}</td><td><div className="summary-task-progress"><i style={{ width: `${progress}%` }} /><span>{progress}%</span></div></td></tr>;
+                  return <tr key={task.id}><td><strong>{task.title}</strong></td><td>{initiative?.name ?? "Sin iniciativa"}</td><td><span className={statusClass[status]}>{status}</span></td><td>{taskAssigneeLabel(task, allData.users)}</td><td><div className="summary-task-progress"><i style={{ width: `${progress}%` }} /><span>{progress}%</span></div></td></tr>;
                 })}
               </tbody>
             </table>

@@ -6,7 +6,7 @@ import { removeTaskFromDraft } from "./task-draft.ts";
 function task(id: string, overrides: Partial<Task> = {}): Task {
   return {
     id, projectId: "proyecto", initiativeId: "iniciativa", versionId: "versión",
-    title: id, description: "", priority: "Media", status: "Pendiente", deadline: "",
+    title: id, description: "", priority: "Media", status: "Pendiente",
     estimatedMinutes: 0, splittable: true, progress: 0, assignedTo: "Demo",
     dependencies: [], subtasks: [], ...overrides,
   };

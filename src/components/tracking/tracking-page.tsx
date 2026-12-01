@@ -11,10 +11,9 @@ const trackingStatusLabel = (status: TaskStatus) => status === "Retrasada" ? "At
 type TaskItem = {
   id: string;
   title: string;
-  status: TaskStatus;
+  status: ReturnType<typeof effectiveTaskStatus>;
   completed: boolean;
   progress: number;
-  deadline: string;
 };
 
 type DeliverableGroup = {
@@ -117,17 +116,16 @@ export function TrackingPage({ projectId }: { projectId?: string }) {
           name: version.name,
           initiativeId: version.initiativeId,
           initiativeName: initiative?.name ?? "Iniciativa",
-          startDate: version.startDate || initiative?.startDate || "",
-          deadline: version.deadline || initiative?.deadline || "",
+          startDate: version.startDate,
+          deadline: version.deadline,
           progress,
           status: effectiveVersionStatus(version, tasks, today),
           tasks: tasks.map((task) => ({
             id: task.id,
             title: task.title,
-            status: effectiveTaskStatus(task, today),
+            status: effectiveTaskStatus(task),
             completed: task.status === "Completada",
             progress: taskProgress(task),
-            deadline: task.deadline,
           })),
         };
       })
@@ -361,7 +359,7 @@ export function TrackingPage({ projectId }: { projectId?: string }) {
                   <span className={`task-dot ${task.completed ? "done" : "pending"}`} />
                   <div className="task-copy">
                     <strong>{task.title}</strong>
-                    <small>{trackingStatusLabel(task.status)}</small>
+                    <small>{task.status}</small>
                   </div>
                   <span className="task-progress-value">{task.progress}%</span>
                 </div>

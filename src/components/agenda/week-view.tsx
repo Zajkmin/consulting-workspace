@@ -2,6 +2,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useApp } from "@/hooks/use-app";
+import { overdueVersionIds } from "@/lib/format";
 import { calendarDate, calendarLabel } from "@/lib/dates";
 import { Modal } from "@/components/ui/modal";
 import { isCurrentUserTaskForAgenda } from "@/lib/user-name-match";
@@ -16,7 +17,8 @@ const names = [
   "Sábado",
 ];
 export function WeekView() {
-  const { data, today, currentUser, setBlockOutcome, deleteBlock } = useApp(),
+  const { data, allData, today, currentUser, setBlockOutcome, deleteBlock } = useApp(),
+    lateVersions = overdueVersionIds(data.versions, allData.tasks, today),
     canManage =
       currentUser?.role === "admin" || currentUser?.permissions?.manageSchedule,
     isCurrentUserTask = (task?: { assignedProfileId?: string | null; assignedTo?: string | null } | null) =>
@@ -119,6 +121,7 @@ export function WeekView() {
                           <small>
                             {project?.name} · {initiative?.name}
                           </small>
+                          {lateVersions.has(task.versionId) && <small className="agenda-version-late">Versión atrasada</small>}
                         </span>
                         <span className="block-end">
                           <span
@@ -226,6 +229,7 @@ export function WeekView() {
                     )?.name
                   }
                 </small>
+                {lateVersions.has(task.versionId) && <small className="agenda-version-late">Versión atrasada</small>}
               </div>
             ))}
             {!pending.length && (
@@ -243,6 +247,7 @@ export function WeekView() {
       >
         {selectedDate && (
           <DailyTaskPicker
+            lateVersions={lateVersions}
             date={selectedDate}
             onDone={() => setSelectedDate(null)}
           />

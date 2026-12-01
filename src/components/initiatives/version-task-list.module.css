@@ -33,10 +33,9 @@
   height: 36px;
   flex: none;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -48,12 +47,11 @@
 
 .handle[aria-disabled="true"] {
   cursor: default;
-  color: var(--muted);
 }
 
 .handle:not([aria-disabled="true"]):hover,
 .handle[aria-pressed="true"] {
-  background: var(--surface-secondary);
+  color: var(--text);
 }
 
 .handle:focus-visible {
