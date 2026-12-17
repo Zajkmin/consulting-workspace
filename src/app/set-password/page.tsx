@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/services/supabase/client";
 import {
@@ -19,21 +19,33 @@ export default function SetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const initializationStarted = useRef(false);
+
   useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
+    if (initializationStarted.current) return;
+    initializationStarted.current = true;
 
     async function initializeSession() {
       try {
         const currentUrl = new URL(window.location.href);
-        const { data: sessionData } = await supabase.auth.getSession();
+        const callback = parseSupabaseAuthCallback(currentUrl);
 
-        if (isSupabaseSessionReady(sessionData.session)) {
+        if (callback.kind !== "none") {
           window.history.replaceState(null, "", clearSupabaseAuthCallback(currentUrl).toString());
-          setStatus("ready");
+        }
+
+        if (callback.kind === "error" || callback.kind === "invalid-fragment") {
+          setStatus("missing-session");
           return;
         }
 
-        const callback = parseSupabaseAuthCallback(currentUrl);
+        const supabase = createSupabaseBrowserClient();
+
+        if (callback.kind === "none") {
+          const { data } = await supabase.auth.getSession();
+          setStatus(isSupabaseSessionReady(data.session) ? "ready" : "missing-session");
+          return;
+        }
 
         if (callback.kind === "fragment") {
           const { error: sessionError } = await supabase.auth.setSession({
@@ -45,14 +57,7 @@ export default function SetPasswordPage() {
             setStatus("missing-session");
             return;
           }
-
-          window.history.replaceState(null, "", clearSupabaseAuthCallback(currentUrl).toString());
-          const { data: userData, error: userError } = await supabase.auth.getUser();
-          setStatus(userError || !userData.user ? "missing-session" : "ready");
-          return;
-        }
-
-        if (callback.kind === "pkce") {
+        } else {
           const { data, error: codeError } = await supabase.auth.exchangeCodeForSession(
             callback.code,
             callback.flowId ? { flowId: callback.flowId } : undefined,
@@ -62,19 +67,10 @@ export default function SetPasswordPage() {
             setStatus("missing-session");
             return;
           }
-
-          window.history.replaceState(null, "", clearSupabaseAuthCallback(currentUrl).toString());
-          const { data: userData, error: userError } = await supabase.auth.getUser();
-          setStatus(userError || !userData.user ? "missing-session" : "ready");
-          return;
         }
 
-        if (callback.kind === "error" || callback.kind === "invalid-fragment") {
-          setStatus("missing-session");
-          return;
-        }
-
-        setStatus("missing-session");
+        const { data, error: userError } = await supabase.auth.getUser();
+        setStatus(userError || !data.user ? "missing-session" : "ready");
       } catch {
         setStatus("missing-session");
       }
@@ -127,10 +123,9 @@ export default function SetPasswordPage() {
         <div>
           <span className="brand-mark large">G</span>
           <p className="eyebrow">Supabase Auth</p>
-          <h1>Completar activación</h1>
-          <p>Definí una contraseña para terminar la invitación y acceder a tu espacio de trabajo.</p>
+          <h1>Establecer contraseña</h1>
+          <p>Definí una contraseña para acceder a tu espacio de trabajo.</p>
         </div>
-        <small>Tu cuenta se vincula con tu perfil de trabajo tras confirmar la invitación.</small>
       </section>
 
       <section className="login-panel">
@@ -139,10 +134,10 @@ export default function SetPasswordPage() {
             {/*<p className="eyebrow">Bienvenido</p>*/}
             <h2>Crear contraseña</h2>
             <p>
-              {status === "loading" && "Validando la invitación..."}
-              {status === "missing-session" && "La invitación no es válida o ya expiró."}
-              {status === "ready" && "Elegí una contraseña para completar la activación de tu cuenta."}
-              {status === "success" && "Tu contraseña quedó creada correctamente."}
+              {status === "loading" && "Validando el enlace..."}
+              {status === "missing-session" && "El enlace no es válido o ya expiró."}
+              {status === "ready" && "Elegí una nueva contraseña para tu cuenta."}
+              {status === "success" && "Tu contraseña quedó actualizada correctamente."}
             </p>
           </div>
 

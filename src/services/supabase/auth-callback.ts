@@ -41,8 +41,8 @@ export function parseSupabaseAuthCallback(urlLike: string | URL): ParsedSupabase
   const authType = hash.get("type") ?? search.get("type");
   const code = search.get("code");
   const flowId = search.get("flow_id");
-  const errorCode = search.get("error_code");
-  const error = search.get("error");
+  const errorCode = hash.get("error_code") ?? search.get("error_code");
+  const error = hash.get("error") ?? search.get("error");
 
   if (accessToken || refreshToken) {
     if (!accessToken) {
@@ -78,7 +78,28 @@ export function parseSupabaseAuthCallback(urlLike: string | URL): ParsedSupabase
     };
   }
 
+  if (authType === "recovery") {
+    return { kind: "invalid-fragment", reason: "missing-access-token", authType };
+  }
+
   return { kind: "none", reason: "no-callback" };
+}
+
+export function getLoginRecoveryDestination(urlLike: string | URL): string | null {
+  const url = new URL(urlLike, "http://localhost");
+  const callback = parseSupabaseAuthCallback(url);
+  const authType = new URLSearchParams(url.hash.slice(1)).get("type") ?? url.searchParams.get("type");
+
+  const recovery =
+    (callback.kind === "fragment" && callback.mode === "recovery") ||
+    (callback.kind === "invalid-fragment" && callback.authType === "recovery") ||
+    // Supabase PKCE callbacks can carry a code without an explicit recovery type.
+    (callback.kind === "pkce" && (authType === null || authType === "recovery")) ||
+    (callback.kind === "error" && (
+      authType === "recovery" || (authType === null && callback.errorCode !== null)
+    ));
+
+  return recovery ? "/set-password" + url.search + url.hash : null;
 }
 
 export function clearSupabaseAuthCallback(urlLike: string | URL): URL {

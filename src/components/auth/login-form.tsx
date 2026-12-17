@@ -1,12 +1,27 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { loginAction } from "@/app/actions/auth";
+import { getLoginRecoveryDestination } from "@/services/supabase/auth-callback";
 
-export function LoginForm({ initialError = null }: { initialError?: string | null }) {
+export function LoginForm({
+  initialError = null,
+  hasSession = false,
+}: {
+  initialError?: string | null;
+  hasSession?: boolean;
+}) {
   const [error, formAction, loading] = useActionState(loginAction, initialError);
   const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    const destination = getLoginRecoveryDestination(window.location.href);
+    if (destination) window.location.replace(destination);
+    else if (hasSession) window.location.replace("/");
+  }, [hasSession]);
+
+  if (hasSession) return null;
 
   return (
     <main className="login-page login-page--corporate">
